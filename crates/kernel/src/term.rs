@@ -62,6 +62,36 @@ pub enum Term {
     Eq { ty: RcTerm, lhs: RcTerm, rhs: RcTerm },
     /// Reflexivity: `refl : Eq A a a`
     Refl { ty: RcTerm, tm: RcTerm },
+    /// Conjunction as a proposition: `And A B : Prop` (non-dependent product of
+    /// two propositions). The proof term is `AndIntro`.
+    And { a: RcTerm, b: RcTerm },
+    /// Conjunction proof: `AndIntro A B left right : And A B`.
+    AndIntro { a: RcTerm, b: RcTerm, left: RcTerm, right: RcTerm },
+    /// Left projection: `AndElimLeft A B p : A`.
+    AndElimLeft { a: RcTerm, b: RcTerm, p: RcTerm },
+    /// Right projection: `AndElimRight A B p : B`.
+    AndElimRight { a: RcTerm, b: RcTerm, p: RcTerm },
+    /// Disjunction as a proposition: `Or A B : Prop`.
+    Or { a: RcTerm, b: RcTerm },
+    /// Left injection: `OrIntroLeft A B p : Or A B`.
+    OrIntroLeft { a: RcTerm, b: RcTerm, p: RcTerm },
+    /// Right injection: `OrIntroRight A B p : Or A B`.
+    OrIntroRight { a: RcTerm, b: RcTerm, p: RcTerm },
+    /// Disjunction elimination: `OrElim A B C f g p : C`.
+    OrElim {
+        a: RcTerm,
+        b: RcTerm,
+        c: RcTerm,
+        f: RcTerm,
+        g: RcTerm,
+        p: RcTerm,
+    },
+    /// Finite type with `n` elements (`Fin n : Type 0`). Desugared by the
+    /// elaborator into a bounded `Nat` domain, so it is mostly a marker here.
+    Fin(u64),
+    /// A metavariable hole used during tactic proof reconstruction. Always
+    /// eliminated (solved) before a proof reaches the trusted `check`.
+    Hole(usize),
     /// Built-in primitive constant.
     Const(Prim),
 }
@@ -93,6 +123,46 @@ impl Term {
     }
     pub fn const_(p: Prim) -> RcTerm {
         Rc::new(Term::Const(p))
+    }
+
+    // --- Logical connectives (propositions) ---
+
+    pub fn and(a: RcTerm, b: RcTerm) -> RcTerm {
+        Rc::new(Term::And { a, b })
+    }
+    pub fn and_intro(a: RcTerm, b: RcTerm, left: RcTerm, right: RcTerm) -> RcTerm {
+        Rc::new(Term::AndIntro { a, b, left, right })
+    }
+    pub fn and_elim_left(a: RcTerm, b: RcTerm, p: RcTerm) -> RcTerm {
+        Rc::new(Term::AndElimLeft { a, b, p })
+    }
+    pub fn and_elim_right(a: RcTerm, b: RcTerm, p: RcTerm) -> RcTerm {
+        Rc::new(Term::AndElimRight { a, b, p })
+    }
+    pub fn or(a: RcTerm, b: RcTerm) -> RcTerm {
+        Rc::new(Term::Or { a, b })
+    }
+    pub fn or_intro_left(a: RcTerm, b: RcTerm, p: RcTerm) -> RcTerm {
+        Rc::new(Term::OrIntroLeft { a, b, p })
+    }
+    pub fn or_intro_right(a: RcTerm, b: RcTerm, p: RcTerm) -> RcTerm {
+        Rc::new(Term::OrIntroRight { a, b, p })
+    }
+    pub fn or_elim(
+        a: RcTerm,
+        b: RcTerm,
+        c: RcTerm,
+        f: RcTerm,
+        g: RcTerm,
+        p: RcTerm,
+    ) -> RcTerm {
+        Rc::new(Term::OrElim { a, b, c, f, g, p })
+    }
+    pub fn fin(n: u64) -> RcTerm {
+        Rc::new(Term::Fin(n))
+    }
+    pub fn hole(id: usize) -> RcTerm {
+        Rc::new(Term::Hole(id))
     }
 
     /// The natural number `n` as a term.

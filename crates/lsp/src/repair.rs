@@ -1,5 +1,5 @@
 ﻿use std::collections::{HashMap, HashSet};
-use kernel::term::RcTerm;
+use kernel::term::{RcTerm, Term};
 use parser::ast::{Decl, Exp};
 use tower_lsp::lsp_types::Range;
 use crate::util::{decl_range_for, full_range};
@@ -62,9 +62,10 @@ pub fn repair(src: &str, prev_src: Option<&str>) -> Vec<RepairSuggestion> {
             } else if let counterexample::SearchOutcome::Counterexample(n) = counterexample::search(&t, 100) {
                 let repairs = counterexample::suggest_repairs(ty, 100);
                 let fix = repairs.first().map(|e| format!("conjecture {} : {}", name, e));
+                let ndisp = n.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(", ");
                 suggestion = Some(RepairSuggestion {
                     name: name.clone(), range: range.clone(),
-                    message: format!("Statement of `{}` is now FALSE (counterexample n = {}). It should be a conjecture, not a theorem. Suggested repair: {}", name, n, repairs.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("; ")),
+                    message: format!("Statement of `{}` is now FALSE (counterexample n = {}). It should be a conjecture, not a theorem. Suggested repair: {}", name, ndisp, repairs.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("; ")),
                     fix, caused_by: caused.clone(),
                 });
             }
@@ -83,7 +84,7 @@ fn globals_up_to(decls: &[Decl], upto: usize) -> Vec<(String, RcTerm)> {
     let mut globals: Vec<(String, RcTerm)> = Vec::new();
     for d in decls.iter().take(upto) {
         if let Decl::Definition { name, .. } = d {
-            globals.push((name.clone(), RcTerm::sort(kernel::level::Level::zero())));
+            globals.push((name.clone(), Term::sort(kernel::level::Level::zero())));
         }
     }
     globals

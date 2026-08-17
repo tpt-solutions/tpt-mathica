@@ -1,4 +1,5 @@
 pub mod context;
+pub mod equality;
 pub mod error;
 pub mod level;
 pub mod normalize;

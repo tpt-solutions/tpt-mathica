@@ -187,6 +187,7 @@ fn render_val(t: &RcTerm) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use crate::explain;
     use crate::search::{search, DomValue, SearchOutcome};
     use elaborator::elaborate;
     use parser::parse_expr;

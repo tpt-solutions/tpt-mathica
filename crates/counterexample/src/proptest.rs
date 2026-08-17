@@ -67,6 +67,7 @@ pub fn proptest_search(term: &RcTerm, cases: u32, seed: Option<u64>) -> SearchOu
 
 #[cfg(test)]
 mod tests {
+    use crate::proptest_search;
     use crate::search::{DomValue, SearchOutcome};
     use elaborator::elaborate;
     use parser::parse_expr;

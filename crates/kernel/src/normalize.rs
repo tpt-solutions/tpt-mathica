@@ -43,6 +43,49 @@ pub fn shift(t: &RcTerm, delta: i64, cutoff: u32) -> RcTerm {
             ty: shift(ty, delta, cutoff),
             tm: shift(tm, delta, cutoff),
         }),
+        And { a, b } => Rc::new(And {
+            a: shift(a, delta, cutoff),
+            b: shift(b, delta, cutoff),
+        }),
+        AndIntro { a, b, left, right } => Rc::new(AndIntro {
+            a: shift(a, delta, cutoff),
+            b: shift(b, delta, cutoff),
+            left: shift(left, delta, cutoff),
+            right: shift(right, delta, cutoff),
+        }),
+        AndElimLeft { a, b, p } => Rc::new(AndElimLeft {
+            a: shift(a, delta, cutoff),
+            b: shift(b, delta, cutoff),
+            p: shift(p, delta, cutoff),
+        }),
+        AndElimRight { a, b, p } => Rc::new(AndElimRight {
+            a: shift(a, delta, cutoff),
+            b: shift(b, delta, cutoff),
+            p: shift(p, delta, cutoff),
+        }),
+        Or { a, b } => Rc::new(Or {
+            a: shift(a, delta, cutoff),
+            b: shift(b, delta, cutoff),
+        }),
+        OrIntroLeft { a, b, p } => Rc::new(OrIntroLeft {
+            a: shift(a, delta, cutoff),
+            b: shift(b, delta, cutoff),
+            p: shift(p, delta, cutoff),
+        }),
+        OrIntroRight { a, b, p } => Rc::new(OrIntroRight {
+            a: shift(a, delta, cutoff),
+            b: shift(b, delta, cutoff),
+            p: shift(p, delta, cutoff),
+        }),
+        OrElim { a, b, c, f, g, p } => Rc::new(OrElim {
+            a: shift(a, delta, cutoff),
+            b: shift(b, delta, cutoff),
+            c: shift(c, delta, cutoff),
+            f: shift(f, delta, cutoff),
+            g: shift(g, delta, cutoff),
+            p: shift(p, delta, cutoff),
+        }),
+        Fin(_) | Hole(_) => t.clone(),
     }
 }
 
@@ -84,6 +127,49 @@ pub fn subst(t: &RcTerm, value: &RcTerm, cutoff: u32) -> RcTerm {
             ty: subst(ty, value, cutoff),
             tm: subst(tm, value, cutoff),
         }),
+        And { a, b } => Rc::new(And {
+            a: subst(a, value, cutoff),
+            b: subst(b, value, cutoff),
+        }),
+        AndIntro { a, b, left, right } => Rc::new(AndIntro {
+            a: subst(a, value, cutoff),
+            b: subst(b, value, cutoff),
+            left: subst(left, value, cutoff),
+            right: subst(right, value, cutoff),
+        }),
+        AndElimLeft { a, b, p } => Rc::new(AndElimLeft {
+            a: subst(a, value, cutoff),
+            b: subst(b, value, cutoff),
+            p: subst(p, value, cutoff),
+        }),
+        AndElimRight { a, b, p } => Rc::new(AndElimRight {
+            a: subst(a, value, cutoff),
+            b: subst(b, value, cutoff),
+            p: subst(p, value, cutoff),
+        }),
+        Or { a, b } => Rc::new(Or {
+            a: subst(a, value, cutoff),
+            b: subst(b, value, cutoff),
+        }),
+        OrIntroLeft { a, b, p } => Rc::new(OrIntroLeft {
+            a: subst(a, value, cutoff),
+            b: subst(b, value, cutoff),
+            p: subst(p, value, cutoff),
+        }),
+        OrIntroRight { a, b, p } => Rc::new(OrIntroRight {
+            a: subst(a, value, cutoff),
+            b: subst(b, value, cutoff),
+            p: subst(p, value, cutoff),
+        }),
+        OrElim { a, b, c, f, g, p } => Rc::new(OrElim {
+            a: subst(a, value, cutoff),
+            b: subst(b, value, cutoff),
+            c: subst(c, value, cutoff),
+            f: subst(f, value, cutoff),
+            g: subst(g, value, cutoff),
+            p: subst(p, value, cutoff),
+        }),
+        Fin(_) | Hole(_) => t.clone(),
     }
 }
 
@@ -153,6 +239,49 @@ pub fn normalize(t: &RcTerm) -> RcTerm {
             ty: normalize(ty),
             tm: normalize(tm),
         }),
+        And { a, b } => Rc::new(And {
+            a: normalize(a),
+            b: normalize(b),
+        }),
+        AndIntro { a, b, left, right } => Rc::new(AndIntro {
+            a: normalize(a),
+            b: normalize(b),
+            left: normalize(left),
+            right: normalize(right),
+        }),
+        AndElimLeft { a, b, p } => Rc::new(AndElimLeft {
+            a: normalize(a),
+            b: normalize(b),
+            p: normalize(p),
+        }),
+        AndElimRight { a, b, p } => Rc::new(AndElimRight {
+            a: normalize(a),
+            b: normalize(b),
+            p: normalize(p),
+        }),
+        Or { a, b } => Rc::new(Or {
+            a: normalize(a),
+            b: normalize(b),
+        }),
+        OrIntroLeft { a, b, p } => Rc::new(OrIntroLeft {
+            a: normalize(a),
+            b: normalize(b),
+            p: normalize(p),
+        }),
+        OrIntroRight { a, b, p } => Rc::new(OrIntroRight {
+            a: normalize(a),
+            b: normalize(b),
+            p: normalize(p),
+        }),
+        OrElim { a, b, c, f, g, p } => Rc::new(OrElim {
+            a: normalize(a),
+            b: normalize(b),
+            c: normalize(c),
+            f: normalize(f),
+            g: normalize(g),
+            p: normalize(p),
+        }),
+        Fin(_) | Hole(_) => t.clone(),
         Pi { dom, body } => Rc::new(Pi {
             dom: normalize(dom),
             body: normalize(body),

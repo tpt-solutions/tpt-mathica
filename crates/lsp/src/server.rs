@@ -91,7 +91,7 @@ impl LanguageServer for Backend {
             } else {
                 actions.push(CodeActionOrCommand::CodeAction(CodeAction {
                     title: format!("Note: {}", s.message),
-                    kind: Some(CodeActionKind::INFO),
+                    kind: Some(CodeActionKind::from("info")),
                     ..Default::default()
                 }));
             }

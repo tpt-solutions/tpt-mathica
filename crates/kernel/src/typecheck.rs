@@ -3,7 +3,7 @@ use std::rc::Rc;
 use crate::context::Context;
 use crate::error::KernelError;
 use crate::level::Level;
-use crate::normalize::{def_eq, universe_of, whnf};
+use crate::normalize::{def_eq, normalize, universe_of, whnf};
 use crate::prim::prim_type;
 use crate::term::Term::{self, *};
 use crate::term::RcTerm;
@@ -31,6 +31,8 @@ pub fn infer(ctx: &Context, t: &RcTerm) -> Result<RcTerm, KernelError> {
             let dt = infer(ctx, dom)?;
             let dl = universe_of(&dt)?;
             let mut ctx2 = ctx.clone();
+            // `Context::push` lifts every entry (and the new domain) by one, which
+            // is the standard de Bruijn context-extension step.
             ctx2.push(dom.clone());
             let bt = infer(&ctx2, body)?;
             let bl = universe_of(&bt)?;
@@ -77,6 +79,129 @@ pub fn infer(ctx: &Context, t: &RcTerm) -> Result<RcTerm, KernelError> {
             let _ = infer(ctx, tm)?;
             Ok(Term::eq(ty.clone(), tm.clone(), tm.clone()))
         }
+        And { a, b } => {
+            expect_prop(ctx, a)?;
+            expect_prop(ctx, b)?;
+            Ok(Term::sort(Level::zero()))
+        }
+        AndIntro { a, b, left, right } => {
+            let lt = infer(ctx, left)?;
+            if !def_eq(&lt, a) {
+                return Err(KernelError::DomainMismatch {
+                    expected: format!("{:?}", a),
+                    found: format!("{:?}", lt),
+                });
+            }
+            let rt = infer(ctx, right)?;
+            if !def_eq(&rt, b) {
+                return Err(KernelError::DomainMismatch {
+                    expected: format!("{:?}", b),
+                    found: format!("{:?}", rt),
+                });
+            }
+            Ok(Term::and(a.clone(), b.clone()))
+        }
+        AndElimLeft { a, b, p } => {
+            let pt = infer(ctx, p)?;
+            if !def_eq(&pt, &Term::and(a.clone(), b.clone())) {
+                return Err(KernelError::DomainMismatch {
+                    expected: format!("{:?}", Term::and(a.clone(), b.clone())),
+                    found: format!("{:?}", pt),
+                });
+            }
+            Ok(a.clone())
+        }
+        AndElimRight { a, b, p } => {
+            let pt = infer(ctx, p)?;
+            if !def_eq(&pt, &Term::and(a.clone(), b.clone())) {
+                return Err(KernelError::DomainMismatch {
+                    expected: format!("{:?}", Term::and(a.clone(), b.clone())),
+                    found: format!("{:?}", pt),
+                });
+            }
+            Ok(b.clone())
+        }
+        Or { a, b } => {
+            expect_prop(ctx, a)?;
+            expect_prop(ctx, b)?;
+            Ok(Term::sort(Level::zero()))
+        }
+        OrIntroLeft { a, b, p } => {
+            let pt = infer(ctx, p)?;
+            if !def_eq(&pt, a) {
+                return Err(KernelError::DomainMismatch {
+                    expected: format!("{:?}", a),
+                    found: format!("{:?}", pt),
+                });
+            }
+            Ok(Term::or(a.clone(), b.clone()))
+        }
+        OrIntroRight { a, b, p } => {
+            let pt = infer(ctx, p)?;
+            if !def_eq(&pt, b) {
+                return Err(KernelError::DomainMismatch {
+                    expected: format!("{:?}", b),
+                    found: format!("{:?}", pt),
+                });
+            }
+            Ok(Term::or(a.clone(), b.clone()))
+        }
+        OrElim {
+            a,
+            b,
+            c,
+            f,
+            g,
+            p,
+        } => {
+            let ft = infer(ctx, f)?;
+            let ft = whnf(&ft);
+            let (fdom, fbody) = expect_pi(&ft)?;
+            if !def_eq(&fdom, a) || !def_eq(&fbody, c) {
+                return Err(KernelError::DomainMismatch {
+                    expected: format!("({:?}) -> {:?}", a, c),
+                    found: format!("{:?}", ft),
+                });
+            }
+            let gt = infer(ctx, g)?;
+            let gt = whnf(&gt);
+            let (gdom, gbody) = expect_pi(&gt)?;
+            if !def_eq(&gdom, b) || !def_eq(&gbody, c) {
+                return Err(KernelError::DomainMismatch {
+                    expected: format!("({:?}) -> {:?}", b, c),
+                    found: format!("{:?}", gt),
+                });
+            }
+            let pt = infer(ctx, p)?;
+            if !def_eq(&pt, &Term::or(a.clone(), b.clone())) {
+                return Err(KernelError::DomainMismatch {
+                    expected: format!("{:?}", Term::or(a.clone(), b.clone())),
+                    found: format!("{:?}", pt),
+                });
+            }
+            Ok(c.clone())
+        }
+        Fin(_) => Ok(Term::sort(Level::zero())),
+        // A hole is only ever inspected before it is solved; it is always
+        // eliminated by the assembler before reaching the trusted `check`.
+        Hole(_) => Ok(Term::sort(Level::zero())),
+    }
+}
+
+/// Require `t` to be a proposition (inhabiting `Type 0`).
+fn expect_prop(ctx: &Context, t: &RcTerm) -> Result<(), KernelError> {
+    let ty = infer(ctx, t)?;
+    match normalize(&ty).as_ref() {
+        Term::Sort(l) if l.0 == 0 => Ok(()),
+        other => Err(KernelError::ExpectedSort(format!("{:?}", other))),
+    }
+}
+
+/// Require `t` to be a function type, returning its domain and body.
+fn expect_pi(t: &RcTerm) -> Result<(RcTerm, RcTerm), KernelError> {
+    match t.as_ref() {
+        Term::Pi { dom, body } => Ok((dom.clone(), body.clone())),
+        _ => Err(KernelError::NotAFunction),
     }
 }
 
