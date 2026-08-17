@@ -1,0 +1,10 @@
+[package]
+name = "elaborator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kernel.workspace = true
+parser.workspace = true
+thiserror.workspace = true

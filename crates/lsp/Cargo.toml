@@ -1,0 +1,11 @@
+[package]
+name = "lsp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kernel.workspace = true
+parser.workspace = true
+database.workspace = true
+tracing.workspace = true

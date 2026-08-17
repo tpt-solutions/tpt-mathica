@@ -1,0 +1,12 @@
+[package]
+name = "counterexample"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kernel.workspace = true
+parser.workspace = true
+elaborator.workspace = true
+thiserror.workspace = true
+proptest.workspace = true

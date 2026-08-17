@@ -1,0 +1,123 @@
+use std::rc::Rc;
+
+pub type RcTerm = Rc<Term>;
+
+/// Primitive constants with built-in computation and proposition semantics.
+/// Used by both the kernel evaluator and the counterexample engine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Prim {
+    /// `Bool : Type 0`
+    BoolTy,
+    /// `true : Bool`
+    BTrue,
+    /// `false : Bool`
+    BFalse,
+    /// `add : Nat -> Nat -> Nat`
+    Add,
+    /// `mul : Nat -> Nat -> Nat`
+    Mul,
+    /// `sub : Nat -> Nat -> Nat`
+    Sub,
+    /// `gt : Nat -> Nat -> Bool`
+    Gt,
+    /// `ge : Nat -> Nat -> Bool`
+    Ge,
+    /// `lt : Nat -> Nat -> Bool`
+    Lt,
+    /// `le : Nat -> Nat -> Bool`
+    Le,
+    /// `and : Bool -> Bool -> Bool`
+    And,
+    /// `or : Bool -> Bool -> Bool`
+    Or,
+    /// `not : Bool -> Bool`
+    Not,
+    /// `eqNat : Nat -> Nat -> Bool`
+    EqNat,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Term {
+    /// de Bruijn index (0 = innermost binder)
+    Var(u32),
+    /// Sort / universe: `Type u : Type (u+1)`
+    Sort(crate::level::Level),
+    /// Dependent function type: `(x : dom) -> body`
+    Pi { dom: RcTerm, body: RcTerm },
+    /// Lambda abstraction: `fun (x : dom) => body`
+    Lam { dom: RcTerm, body: RcTerm },
+    /// Application: `f a`
+    App { f: RcTerm, a: RcTerm },
+    /// The type of natural numbers: `Nat : Type 0`
+    Nat,
+    /// Zero: `0 : Nat`
+    Zero,
+    /// Successor: `succ n : Nat`
+    Succ(RcTerm),
+    /// Equality type: `Eq A a b : Type 0`
+    Eq { ty: RcTerm, lhs: RcTerm, rhs: RcTerm },
+    /// Reflexivity: `refl : Eq A a a`
+    Refl { ty: RcTerm, tm: RcTerm },
+    /// Built-in primitive constant.
+    Const(Prim),
+}
+
+impl Term {
+    pub fn var(i: u32) -> RcTerm {
+        Rc::new(Term::Var(i))
+    }
+    pub fn sort(l: crate::level::Level) -> RcTerm {
+        Rc::new(Term::Sort(l))
+    }
+    pub fn pi(dom: RcTerm, body: RcTerm) -> RcTerm {
+        Rc::new(Term::Pi { dom, body })
+    }
+    pub fn lam(dom: RcTerm, body: RcTerm) -> RcTerm {
+        Rc::new(Term::Lam { dom, body })
+    }
+    pub fn app(f: RcTerm, a: RcTerm) -> RcTerm {
+        Rc::new(Term::App { f, a })
+    }
+    pub fn succ(t: RcTerm) -> RcTerm {
+        Rc::new(Term::Succ(t))
+    }
+    pub fn eq(ty: RcTerm, lhs: RcTerm, rhs: RcTerm) -> RcTerm {
+        Rc::new(Term::Eq { ty, lhs, rhs })
+    }
+    pub fn refl(ty: RcTerm, tm: RcTerm) -> RcTerm {
+        Rc::new(Term::Refl { ty, tm })
+    }
+    pub fn const_(p: Prim) -> RcTerm {
+        Rc::new(Term::Const(p))
+    }
+
+    /// The natural number `n` as a term.
+    pub fn nat(n: u64) -> RcTerm {
+        let mut t = Rc::new(Term::Zero);
+        for _ in 0..n {
+            t = Rc::new(Term::Succ(t));
+        }
+        t
+    }
+
+    /// Read a closed term as a natural number, if it is a numeral.
+    /// Iterative to avoid deep recursion on large unary numerals.
+    pub fn as_nat(t: &RcTerm) -> Option<u64> {
+        let mut n: u64 = 0;
+        let mut cur = t;
+        loop {
+            match cur.as_ref() {
+                Term::Zero => return Some(n),
+                Term::Succ(x) => {
+                    n += 1;
+                    cur = x;
+                }
+                _ => return None,
+            }
+        }
+    }
+
+    pub fn bool(b: bool) -> RcTerm {
+        Rc::new(Term::Const(if b { Prim::BTrue } else { Prim::BFalse }))
+    }
+}

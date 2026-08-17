@@ -1,0 +1,1471 @@
+# Rust “Better Than Lean” Math Engine Blueprint
+
+## 1. Goal
+
+Build a Rust-based mathematical reasoning system that can:
+
+1. Check mathematical proofs rigorously.
+2. Help solve mathematical problems.
+3. Search for new theorems.
+4. Challenge existing mathematical claims by looking for counterexamples, missing assumptions, inconsistencies, and fragile dependencies.
+5. Provide a better developer experience than traditional proof assistants by being fast, modular, scriptable, and automation-first.
+
+---
+
+## 2. Reality Check
+
+Lean is not just a kernel. It is:
+
+- A dependent type theory kernel.
+- A programming language.
+- A tactic framework.
+- A package manager.
+- A huge mathematical library, especially Mathlib.
+- A community ecosystem.
+
+So the best strategy is not:
+
+> “Rewrite all of Lean from scratch immediately.”
+
+The better strategy is:
+
+> “Build a Rust-based math engine that can orchestrate proof checking, automated reasoning, counterexample search, and theorem discovery. Start small, keep the kernel trusted, and gradually expand.”
+
+You can eventually build a full Lean competitor, but you should first build a useful mathematical reasoning lab.
+
+---
+
+## 3. Core Idea
+
+Build three engines:
+
+### A. Proof Engine
+
+Tries to prove statements.
+
+Examples:
+
+- Type checking.
+- Tactic execution.
+- Rewriting.
+- Induction.
+- SMT solving.
+- Equality saturation.
+- Automated theorem proving.
+
+### B. Counterexample Engine
+
+Tries to disprove statements.
+
+Examples:
+
+- Finite model finding.
+- SAT/SMT search.
+- Property-based testing.
+- Bounded exhaustive search.
+- Numeric search.
+- Symbolic execution.
+- Algebraic solvers.
+
+### C. Conjecture Engine
+
+Tries to generate new mathematical statements.
+
+Examples:
+
+- Pattern mining.
+- Analogy generation.
+- Theorem mutation.
+- Invariant discovery.
+- Search over algebraic structures.
+- ML-assisted conjecture generation.
+
+A serious system needs all three.
+
+---
+
+## 4. High-Level Architecture
+
+```text
++---------------------------------------------------------------+
+|                         User Interface                        |
+|        CLI / LSP / Web UI / Notebook / VS Code Plugin         |
++-------------------------------+-------------------------------+
+                                |
+                                v
++---------------------------------------------------------------+
+|                      Orchestration Layer                      |
+|     proof search, counterexample search, conjecture search    |
++-------------------------------+-------------------------------+
+                                |
+                                v
++----------------+--------------+--------------+----------------+
+| Proof Kernel   | Tactic Layer | Automation   | Counterexample |
+|                |              |              | Engine         |
+| Type checker   | rewrite      | SMT          | Finite models  |
+| Definitional   | induction    | e-graphs     | Property tests |
+| equality       | cases        | SAT          | Bounded search |
+| Axiom tracking | apply        | ATP          | Numeric search |
++----------------+--------------+--------------+----------------+
+                                |
+                                v
++---------------------------------------------------------------+
+|                    Mathematical Knowledge Base                |
+|        definitions, theorems, axioms, lemmas, examples        |
++---------------------------------------------------------------+
+```
+
+---
+
+## 5. Recommended Foundations
+
+You need to choose a logical foundation.
+
+### Option 1: Dependent Type Theory
+
+Most Lean-like.
+
+Pros:
+
+- Great for constructive mathematics.
+- Programs and proofs unified.
+- Strong kernel design.
+- Good for formalizing advanced math.
+
+Cons:
+
+- Hard to implement correctly.
+- Universe management is subtle.
+- Automation is harder.
+
+Use this if your long-term goal is a true Lean replacement.
+
+### Option 2: Higher-Order Logic
+
+Similar to Isabelle/HOL.
+
+Pros:
+
+- Easier automation than dependent type theory.
+- Good for classical math.
+- Strong existing tooling concepts.
+
+Cons:
+
+- Less natural for some constructive/dependent mathematics.
+
+### Option 3: First-Order Logic + Set Theory
+
+Pros:
+
+- Simple kernel.
+- Good for automated theorem proving.
+- Easier to integrate with ATPs.
+
+Cons:
+
+- Less pleasant for interactive math.
+- Encoding advanced mathematics can be awkward.
+
+### Recommended Path
+
+Start with a small dependent type theory or higher-order core, but do not start with all of Lean’s features.
+
+Suggested evolution:
+
+1. Simple typed lambda calculus.
+2. Add dependent function types.
+3. Add inductive types.
+4. Add equality.
+5. Add universes.
+6. Add structures/classes.
+7. Add tactics.
+8. Add proof search.
+9. Add library.
+
+---
+
+## 6. Trust Boundary
+
+This is extremely important.
+
+Anything that produces proofs can be unreliable:
+
+- Machine learning models.
+- SMT solvers.
+- Automated theorem provers.
+- Heuristic search.
+- Natural language processing.
+- Conjecture generators.
+
+But the kernel must be trusted.
+
+Rule:
+
+> Every claimed theorem must be checked by a small, trusted Rust kernel before it is accepted.
+
+So the architecture should be:
+
+```text
+Untrusted oracle proposes proof candidate
+        |
+        v
+Trusted Rust kernel checks proof
+        |
+        v
+Theorem accepted or rejected
+```
+
+This lets you use powerful but imperfect tools without corrupting the mathematical database.
+
+---
+
+## 7. Main Components
+
+### 7.1 Kernel
+
+The kernel checks proof terms.
+
+Responsibilities:
+
+- Represent terms.
+- Represent types.
+- Check definitional equality.
+- Check universes.
+- Check inductive elimination.
+- Track axioms.
+- Reject malformed proofs.
+
+Important design choices:
+
+- Use de Bruijn indices for binders.
+- Intern terms for fast comparison.
+- Use persistent contexts.
+- Keep the kernel small.
+- Avoid side effects inside the kernel.
+- Make errors precise.
+
+Possible Rust crates:
+
+```toml
+[dependencies]
+im = "*"          # persistent data structures
+rpds = "*"        # persistent structures alternative
+hashbrown = "*"   # fast hash maps
+petgraph = "*"    # dependency graphs
+salsa = "*"       # incremental computation
+serde = "*"       # serialization
+thiserror = "*"   # error types
+tracing = "*"     # logging and diagnostics
+```
+
+### 7.2 Parser / Surface Language
+
+Users should not write raw proof terms.
+
+You need:
+
+- Concrete syntax.
+- Abstract syntax tree.
+- Name resolution.
+- Elaboration into core terms.
+- Error messages.
+
+Possible parser choices:
+
+- `chumsky`
+- `nom`
+- `tree-sitter`
+- `winnow`
+
+Recommended:
+
+```toml
+[dependencies]
+chumsky = "*"
+```
+
+### 7.3 Elaborator
+
+The elaborator turns user-friendly math into kernel terms.
+
+Example:
+
+```text
+forall n : Nat, n + 0 = n
+```
+
+becomes a core dependent product and equality type.
+
+Elaboration is one of the hardest parts.
+
+It handles:
+
+- Implicit arguments.
+- Type inference.
+- Typeclass-like resolution.
+- Overloading.
+- Notation.
+- Coercions.
+- Universe inference.
+
+### 7.4 Tactic Layer
+
+Tactics transform proof goals.
+
+Example goals:
+
+```text
+Goal: forall n : Nat, n + 0 = n
+```
+
+Tactic:
+
+```text
+intro n
+```
+
+New goal:
+
+```text
+n : Nat
+Goal: n + 0 = n
+```
+
+Tactic:
+
+```text
+induction n
+```
+
+Produces base and step cases.
+
+Basic tactics to implement:
+
+```text
+intro
+intros
+exact
+apply
+assumption
+rewrite
+cases
+induction
+split
+left
+right
+reflexivity
+simp
+omega
+ring
+smt
+```
+
+### 7.5 Automation Layer
+
+This is where you can potentially beat Lean in user experience.
+
+Use multiple reasoning engines.
+
+#### SMT Solvers
+
+Useful for:
+
+- Linear arithmetic.
+- Bitvectors.
+- Arrays.
+- Quantifier-free reasoning.
+- Some first-order reasoning.
+
+Possible integrations:
+
+- Z3 via Rust bindings.
+- CVC5 via subprocess or bindings.
+- `rsmt2` crate.
+
+```toml
+[dependencies]
+z3 = "*"
+rsmt2 = "*"
+```
+
+#### E-Graphs / Equality Saturation
+
+Useful for:
+
+- Rewriting.
+- Algebraic simplification.
+- Finding equivalent expressions.
+- Optimizing terms.
+
+Possible crate:
+
+```toml
+[dependencies]
+egg = "*"
+```
+
+#### First-Order ATPs
+
+Useful for:
+
+- Hard automated first-order problems.
+- Theory exploration.
+- Proof suggestion.
+
+Possible external tools:
+
+- Vampire
+- E
+- SPASS
+- Prover9
+
+Call them as subprocesses and import TSTP/proof output if possible.
+
+#### Computer Algebra
+
+Useful for:
+
+- Polynomial equations.
+- Ring normalization.
+- Groebner bases.
+- Symbolic mathematics.
+
+You can build:
+
+- A Rust polynomial engine.
+- A bridge to Python/SymPy/Sage.
+- A bridge to external CAS.
+
+### 7.6 Counterexample Engine
+
+This is essential for “challenging” mathematics.
+
+It tries to refute conjectures.
+
+Methods:
+
+1. Property-based testing.
+2. Bounded exhaustive enumeration.
+3. SAT/SMT model search.
+4. Finite model finding.
+5. Random algebraic examples.
+6. Numeric optimization.
+7. Graph enumeration.
+8. Symbolic counterexample search.
+
+Possible crates:
+
+```toml
+[dev-dependencies]
+proptest = "*"
+quickcheck = "*"
+```
+
+Counterexample engine workflow:
+
+```text
+Given conjecture C:
+
+1. Extract variables.
+2. Extract constraints.
+3. Search for values satisfying constraints and negation of C.
+4. If model found, return concrete counterexample.
+5. If no model found, report bounds and confidence.
+```
+
+### 7.7 Conjecture Engine
+
+This tries to generate new theorems.
+
+Approaches:
+
+- Mutate known theorems.
+- Generalize lemmas.
+- Specialize definitions.
+- Search for patterns in examples.
+- Generate identities from algebraic structures.
+- Use ML to propose candidate statements.
+- Mine proof databases.
+
+Important rule:
+
+> The conjecture engine may hallucinate freely. The kernel and counterexample engine decide truth.
+
+Conjecture workflow:
+
+```text
+Generate candidate statement
+        |
+        v
+Try prove it
+        |
+        +--> If proof found, save theorem
+        |
+        v
+Try disprove it
+        |
+        +--> If counterexample found, save as false conjecture
+        |
+        v
+If unknown, send to harder automation or human review
+```
+
+### 7.8 Knowledge Base
+
+You need a database of mathematical objects.
+
+Store:
+
+- Definitions.
+- Axioms.
+- Theorems.
+- Proofs.
+- Counterexamples.
+- Failed proof attempts.
+- Dependencies.
+- Tags.
+- Notation.
+- Examples.
+- Formalization metadata.
+
+Storage options:
+
+- SQLite for metadata.
+- File-based Markdown/Rust-like source files.
+- Content-addressed storage for proof terms.
+- Graph database for dependencies.
+
+Possible crates:
+
+```toml
+[dependencies]
+rusqlite = "*"
+sled = "*"
+serde_json = "*"
+```
+
+---
+
+## 8. “Challenge Existing Math” Mode
+
+This is one of the most interesting parts.
+
+To challenge a mathematical statement, the system should do this:
+
+```text
+Input:
+  A set of assumptions A
+  A claim C
+
+Tasks:
+  1. Try prove A => C
+  2. Try prove A => not C
+  3. Try find model of A and not C
+  4. Try find minimal assumptions needed for C
+  5. Try find edge cases where C fails
+  6. Try detect ambiguous or missing hypotheses
+  7. Try find dependency on questionable axioms
+  8. Try produce explanation of why C is true, false, or independent
+```
+
+Output categories:
+
+```text
+PROVED
+  The claim follows from the assumptions.
+
+DISPROVED
+  A counterexample or proof of negation was found.
+
+MISSING_ASSUMPTION
+  The claim becomes true if an extra hypothesis is added.
+
+EDGE_CASE_FAILURE
+  The claim fails only in degenerate cases.
+
+AXIOM_DEPENDENT
+  The claim relies on a specific axiom.
+
+INDEPENDENT
+  The claim cannot be decided with the current axioms.
+
+UNKNOWN
+  The system cannot decide yet.
+```
+
+Examples of challenges:
+
+- Does the theorem still hold if the structure is empty?
+- Does it hold in characteristic 2?
+- Does it hold without the axiom of choice?
+- Does it require commutativity?
+- Does it hold for finite but not infinite objects?
+- Does it fail for zero-dimensional cases?
+- Are any hypotheses unused?
+- Can a hypothesis be weakened?
+- Is a definition too strong or too weak?
+
+This is where the system can be extremely valuable.
+
+---
+
+## 9. Better-Than-Lean Opportunities
+
+Do not try to beat Lean only by being a proof assistant. Beat it in specific dimensions.
+
+### 9.1 Faster Proof Checking
+
+Use:
+
+- Parallel checking.
+- Incremental checking.
+- Hash-consed terms.
+- Compiled proof terms.
+- Persistent caches.
+- Parallel normalization.
+
+### 9.2 Better Automation
+
+Lean has automation, but you can build a system that treats automation as first-class.
+
+Design goal:
+
+```text
+Every failed proof attempt should produce useful diagnostics:
+  - missing lemma
+  - missing hypothesis
+  - likely counterexample
+  - likely rewrite rule
+  - likely induction scheme
+  - likely normalization step
+```
+
+### 9.3 Proof Repair
+
+When a definition changes, automatically attempt to repair proofs.
+
+Features:
+
+- Detect broken proofs.
+- Suggest replacements.
+- Try re-running old tactics.
+- Use e-graphs to find equivalent expressions.
+- Suggest new proof scripts.
+
+### 9.4 Counterexample-First Design
+
+Most proof assistants are proof-first.
+
+You can be counterexample-first:
+
+```text
+User states conjecture.
+System immediately tries:
+  - simple proofs
+  - simple counterexamples
+  - boundary cases
+  - small examples
+  - known counterexample databases
+```
+
+This is extremely useful for mathematicians.
+
+### 9.5 Natural Language Bridge
+
+Use LLMs only as untrusted assistants.
+
+They can:
+
+- Suggest formalizations.
+- Explain proof states.
+- Propose tactics.
+- Generate conjectures.
+- Summarize dependencies.
+
+But never accept an LLM proof unless the kernel checks it.
+
+### 9.6 Mathematical Exploration
+
+Build a “lab” mode:
+
+```text
+Explore algebraic structures.
+Generate finite examples.
+Find identities.
+Test conjectures.
+Visualize dependency graphs.
+Search for minimal axioms.
+```
+
+This is different from a traditional proof assistant.
+
+---
+
+## 10. Recommended Rust Workspace
+
+```text
+math-engine/
+  Cargo.toml
+  crates/
+    kernel/
+      src/
+        lib.rs
+        term.rs
+        context.rs
+        typecheck.rs
+        equality.rs
+        universe.rs
+        error.rs
+    parser/
+      src/
+        lib.rs
+        lexer.rs
+        grammar.rs
+        ast.rs
+    elaborator/
+      src/
+        lib.rs
+        infer.rs
+        elab.rs
+        resolve.rs
+    tactics/
+      src/
+        lib.rs
+        state.rs
+        basic.rs
+        rewrite.rs
+        induction.rs
+        split.rs
+    automation/
+      src/
+        lib.rs
+        smt.rs
+        egraph.rs
+        atp.rs
+        simp.rs
+    counterexample/
+      src/
+        lib.rs
+        finite.rs
+        proptest.rs
+        smt_model.rs
+        search.rs
+    conjecture/
+      src/
+        lib.rs
+        mutate.rs
+        generalize.rs
+        patterns.rs
+    database/
+      src/
+        lib.rs
+        theorem.rs
+        definition.rs
+        proof.rs
+        dependency.rs
+    lsp/
+      src/
+        lib.rs
+        server.rs
+        diagnostics.rs
+    cli/
+      src/
+        main.rs
+```
+
+Root `Cargo.toml`:
+
+```toml
+[workspace]
+members = [
+  "crates/kernel",
+  "crates/parser",
+  "crates/elaborator",
+  "crates/tactics",
+  "crates/automation",
+  "crates/counterexample",
+  "crates/conjecture",
+  "crates/database",
+  "crates/lsp",
+  "crates/cli",
+]
+resolver = "2"
+```
+
+---
+
+## 11. Minimal Kernel Skeleton
+
+This is not complete. It is a starting point.
+
+```rust
+use std::collections::HashMap;
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Term {
+    /// de Bruijn index
+    Var(u32),
+
+    /// Type of types at universe level u
+    Type(u64),
+
+    /// Dependent function type: (x : A) -> B
+    Pi {
+        domain: Box<Term>,
+        codomain: Box<Term>,
+    },
+
+    /// Lambda abstraction
+    Lam {
+        domain: Box<Term>,
+        body: Box<Term>,
+    },
+
+    /// Application
+    App {
+        func: Box<Term>,
+        arg: Box<Term>,
+    },
+
+    /// Natural numbers
+    Nat,
+
+    /// 0
+    Zero,
+
+    /// succ n
+    Succ(Box<Term>),
+
+    /// Equality type: a = b
+    Eq {
+        ty: Box<Term>,
+        left: Box<Term>,
+        right: Box<Term>,
+    },
+
+    /// reflexivity proof: refl
+    Refl,
+}
+
+#[derive(Debug, Default)]
+pub struct Context {
+    pub types: Vec<Term>,
+}
+
+impl Context {
+    pub fn push(&mut self, ty: Term) {
+        self.types.push(ty);
+    }
+
+    pub fn lookup(&self, index: u32) -> Option<&Term> {
+        let i = self.types.len().checked_sub(1)?.checked_sub(index as usize)?;
+        self.types.get(i)
+    }
+}
+
+#[derive(Debug)]
+pub enum TypeError {
+    UnboundVariable(u32),
+    NotAFunction,
+    DomainMismatch,
+    InvalidSucc,
+    InvalidRefl,
+    NotImplemented,
+}
+
+pub fn type_check(ctx: &Context, term: &Term) -> Result<Term, TypeError> {
+    match term {
+        Term::Var(index) => {
+            ctx.lookup(*index)
+                .cloned()
+                .ok_or(TypeError::UnboundVariable(*index))
+        }
+
+        Term::Type(u) => Ok(Term::Type(u + 1)),
+
+        Term::Pi { domain, codomain } => {
+            let domain_ty = type_check(ctx, domain)?;
+            ensure_type(&domain_ty)?;
+
+            let mut ctx2 = ctx.clone();
+            ctx2.push((**domain).clone());
+
+            let codomain_ty = type_check(&ctx2, codomain)?;
+            ensure_type(&codomain_ty)?;
+
+            Ok(Term::Type(0))
+        }
+
+        Term::Lam { domain, body } => {
+            let domain_ty = type_check(ctx, domain)?;
+            ensure_type(&domain_ty)?;
+
+            let mut ctx2 = ctx.clone();
+            ctx2.push((**domain).clone());
+
+            let body_ty = type_check(&ctx2, body)?;
+
+            Ok(Term::Pi {
+                domain: domain.clone(),
+                codomain: Box::new(body_ty),
+            })
+        }
+
+        Term::App { func, arg } => {
+            let func_ty = type_check(ctx, func)?;
+            let arg_ty = type_check(ctx, arg)?;
+
+            match func_ty {
+                Term::Pi { domain, codomain } => {
+                    if definitional_equal(&arg_ty, &domain) {
+                        // WARNING: real substitution needed.
+                        let result = substitute(&codomain, arg);
+                        Ok(result)
+                    } else {
+                        Err(TypeError::DomainMismatch)
+                    }
+                }
+                _ => Err(TypeError::NotAFunction),
+            }
+        }
+
+        Term::Nat => Ok(Term::Type(0)),
+
+        Term::Zero => Ok(Term::Nat),
+
+        Term::Succ(inner) => {
+            let inner_ty = type_check(ctx, inner)?;
+            if inner_ty == Term::Nat {
+                Ok(Term::Nat)
+            } else {
+                Err(TypeError::InvalidSucc)
+            }
+        }
+
+        Term::Eq { ty, left, right } => {
+            let ty_ty = type_check(ctx, ty)?;
+            ensure_type(&ty_ty)?;
+
+            let left_ty = type_check(ctx, left)?;
+            let right_ty = type_check(ctx, right)?;
+
+            if definitional_equal(&left_ty, &ty) && definitional_equal(&right_ty, &ty) {
+                Ok(Term::Type(0))
+            } else {
+                Err(TypeError::NotImplemented)
+            }
+        }
+
+        Term::Refl => {
+            // In a real kernel, Refl needs an explicit type and term,
+            // or enough context to infer them.
+            Err(TypeError::InvalidRefl)
+        }
+    }
+}
+
+fn ensure_type(ty: &Term) -> Result<(), TypeError> {
+    match ty {
+        Term::Type(_) => Ok(()),
+        _ => Err(TypeError::NotImplemented),
+    }
+}
+
+fn definitional_equal(a: &Term, b: &Term) -> bool {
+    // Extremely naive placeholder.
+    // A real kernel needs normalization by evaluation or explicit reduction.
+    a == b
+}
+
+fn substitute(term: &Term, arg: &Term) -> Term {
+    // TODO: implement proper capture-avoiding substitution.
+    // For now this is a stub.
+    let _ = arg;
+    (**term).clone()
+}
+```
+
+This gives you the shape of a kernel. A real kernel needs:
+
+- Proper substitution.
+- Normalization.
+- Universe constraints.
+- Inductive types.
+- Definitional equality.
+- Efficient term representation.
+- Error recovery.
+- Proof term storage.
+
+---
+
+## 12. MVP Roadmap
+
+### Phase 0: Decide Scope
+
+Pick one:
+
+```text
+A. Rust proof assistant kernel
+B. Rust orchestrator around existing provers
+C. Counterexample/conjecture lab
+D. Full Lean competitor
+```
+
+Recommended:
+
+```text
+Start with B + C, then evolve into A.
+```
+
+### Phase 1: Tiny Proof Checker
+
+Goal:
+
+```text
+Check simple typed lambda calculus proofs.
+```
+
+Implement:
+
+- Terms.
+- Contexts.
+- Type checking.
+- De Bruijn indices.
+- Simple parser.
+- CLI.
+
+Accept examples like:
+
+```text
+theorem identity : forall A : Type, A -> A :=
+  fun A => fun x => x
+```
+
+### Phase 2 Add Basic Logic
+
+Add:
+
+- Propositions.
+- Conjunction.
+- Disjunction.
+- Negation.
+- Equality.
+- Natural numbers.
+
+Goal:
+
+```text
+Prove simple logical tautologies.
+```
+
+### Phase 3 Add Tactics
+
+Implement proof states:
+
+```text
+Goal:
+  A : Type
+  x : A
+  -------
+  A
+```
+
+Implement:
+
+```text
+intro
+exact
+apply
+assumption
+```
+
+### Phase 4 Add Automation
+
+Integrate:
+
+- SMT solver.
+- Rewriting.
+- Simplification.
+- E-graphs.
+
+Goal:
+
+```text
+solve simple arithmetic and equality goals automatically.
+```
+
+### Phase 5 Add Counterexamples
+
+Implement:
+
+```text
+counterexample search for false conjectures
+```
+
+Example:
+
+```text
+conjecture all_nat_even :
+  forall n : Nat, n > 0 -> n * n > n
+```
+
+System should find:
+
+```text
+Counterexample:
+  n = 1
+```
+
+Because `1 * 1 > 1` is false.
+
+### Phase 6 Add Conjecture Generation
+
+Implement simple mutation:
+
+- Replace `+` with `*`.
+- Replace `>` with `>=`.
+- Generalize constants.
+- Remove assumptions.
+- Add assumptions.
+- Swap arguments.
+
+Then test generated conjectures.
+
+### Phase 7 Add Mathematical Library
+
+Start extremely small:
+
+```text
+Nat
+Bool
+List
+Fin
+Eq
+And
+Or
+Not
+Exists
+Forall
+Group
+Monoid
+Ring
+```
+
+Do not try to import all of Mathlib immediately.
+
+### Phase 8 Add Lean Interop
+
+Optional but very useful.
+
+Use Lean as an external oracle or library source.
+
+Possible strategies:
+
+- Export Lean theorems to a format your system can read.
+- Call Lean from Rust.
+- Translate selected Mathlib lemmas.
+- Use Lean for proof suggestions, then check in your kernel if possible.
+
+Do not depend on Lean for correctness if your goal is an independent system.
+
+---
+
+## 13. Example User Workflow
+
+A user writes:
+
+```text
+conjecture square_greater_than_self :
+  forall n : Nat, n > 0 -> n * n > n
+```
+
+System responds:
+
+```text
+Searching for proof...
+Proof failed.
+
+Searching for counterexample...
+Found counterexample:
+  n = 1
+
+Evaluation:
+  1 > 0 is true
+  1 * 1 > 1 is false
+
+Suggested repaired conjecture:
+  forall n : Nat, n > 1 -> n * n > n
+```
+
+Then the system attempts to prove the repaired version.
+
+This is exactly the kind of experience that would feel powerful.
+
+---
+
+## 14. Example Proof State Design
+
+```rust
+pub struct Goal {
+    pub context: Vec<(String, Term)>,
+    pub target: Term,
+}
+
+pub struct ProofState {
+    pub goals: Vec<Goal>,
+    pub solved: Vec<Term>,
+}
+
+pub enum TacticResult {
+    Success(ProofState),
+    Failure(String),
+}
+```
+
+Basic tactic trait:
+
+```rust
+pub trait Tactic {
+    fn run(&self, state: &ProofState) -> TacticResult;
+}
+```
+
+---
+
+## 15. Suggested Rust Stack
+
+```toml
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+hashbrown = "0.14"
+im = "15"
+rpds = "1"
+petgraph = "0.6"
+salsa = "0.18"
+chumsky = "0.9"
+egg = "0.9"
+z3 = "0.12"
+rusqlite = { version = "0.31", features = ["bundled"] }
+proptest = "1"
+```
+
+Versions may need updating.
+
+---
+
+## 16. Design Principles
+
+### 1. Small Trusted Kernel
+
+Everything outside the kernel can be experimental.
+
+### 2. Automation Is Untrusted Until Checked
+
+SMT solvers and ML models are oracles.
+
+### 3. Counterexamples Are First-Class
+
+Do not treat disproof as an afterthought.
+
+### 4. Make Failure Useful
+
+A failed proof should suggest:
+
+- missing lemmas,
+- missing assumptions,
+- counterexamples,
+- useful rewrites,
+- likely induction schemes.
+
+### 5. Make Proofs Replayable
+
+Store:
+
+- proof terms,
+- tactic scripts,
+- automation traces,
+- solver versions,
+- hash of dependencies.
+
+### 6. Make Exploration Cheap
+
+Allow users to test small cases quickly.
+
+### 7. Avoid Premature Full Mathlib Replacement
+
+Build value before attempting total library replacement.
+
+---
+
+## 17. Metrics for “Better Than Lean”
+
+You need measurable goals.
+
+Possible benchmarks:
+
+1. Kernel checking speed on large proof terms.
+2. Incremental rechecking latency.
+3. Success rate on MiniF2F-style problems.
+4. Counterexample discovery rate on false conjectures.
+5. Missing-hypothesis recovery rate.
+6. Proof repair success rate after definition changes.
+7. Time from informal conjecture to formal result.
+8. Number of automatically discovered useful lemmas.
+9. Size of trusted kernel in lines of code.
+10. Ease of adding new automation.
+
+Example target:
+
+```text
+Given a false conjecture over small algebraic structures,
+find a counterexample in under 5 seconds for 80% of cases.
+```
+
+Another target:
+
+```text
+Given a broken proof after a definition change,
+suggest a valid repair within 10 seconds for 30% of simple cases.
+```
+
+---
+
+## 18. First 30-Day Plan
+
+### Days 1–3
+
+Set up Rust workspace.
+
+Create:
+
+```text
+kernel
+parser
+cli
+```
+
+Define term representation.
+
+### Days 4–7
+
+Implement simple type checker for:
+
+```text
+Type
+Pi
+Lam
+App
+Var
+```
+
+### Days 8–10
+
+Add parser for simple expressions.
+
+Example:
+
+```text
+fun A : Type => fun x : A => x
+```
+
+### Days 11–14
+
+Add natural numbers:
+
+```text
+Nat
+Zero
+Succ
+```
+
+### Days 15–18
+
+Add equality type and reflexivity.
+
+### Days 19–22
+
+Add proof state and two tactics:
+
+```text
+intro
+exact
+```
+
+### Days 23–26
+
+Add CLI command:
+
+```text
+math-engine check file.m
+```
+
+### Days 27–30
+
+Add simple counterexample search for Nat conjectures using bounded enumeration.
+
+---
+
+## 19. Long-Term Vision
+
+The final system could look like this:
+
+```text
+$ math lab
+
+> conjecture forall n : Nat, n * n >= n
+
+[Counterexample engine]
+  Testing small Nat values...
+  Found counterexample: n = 0
+
+[Conjecture engine]
+  Suggested repair:
+    forall n : Nat, n = 0 or n * n >= n
+
+[Proof engine]
+  Proving repaired conjecture...
+  Proof found.
+
+[Knowledge base]
+  Saved theorem: square_nonnegative_nat_repaired
+```
+
+Or:
+
+```text
+> challenge theorem T from library L
+
+[Audit]
+  Theorem depends on axiom choice.
+  Theorem fails if type is empty.
+  Hypothesis h3 is unused.
+  Hypothesis h2 can be weakened.
+  Found 3 edge-case counterexamples under weakened definitions.
+```
+
+That would be genuinely different from a traditional proof assistant.
+
+---
+
+## 20. Final Recommendation
+
+Do not begin by saying:
+
+> “I will rewrite Lean in Rust.”
+
+Begin by saying:
+
+> “I will build a Rust-based mathematical reasoning engine with a small trusted kernel, powerful automation, counterexample search, and theorem discovery.”
+
+Then evolve it into a Lean competitor over time.
+
+The most valuable version of this project is not merely “Lean but in Rust.”
+
+It is:
+
+> A mathematical reasoning lab that can prove, disprove, repair, conjecture, and audit mathematics.
