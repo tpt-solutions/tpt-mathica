@@ -1,0 +1,23 @@
+﻿{
+    "toolchain":  "leanprover/lean4:v4.0.0",
+    "format":  "tpt-mathica-lean/1",
+    "lemmas":  [
+                   {
+                       "source_file":  "Mathlib/Init/Data/Nat/Basic.lean",
+                       "name":  "Nat.add_zero",
+                       "statement":  "forall n : Nat, n + 0 = n",
+                       "lean_version":  "4.0.0",
+                       "kind":  "theorem"
+                   },
+                   {
+                       "name":  "Nat.zero_add",
+                       "statement":  "forall n : Nat, 0 + n = n",
+                       "kind":  "theorem"
+                   },
+                   {
+                       "name":  "Nat.mul_one",
+                       "statement":  "forall n : Nat, n * 1 = n",
+                       "kind":  "theorem"
+                   }
+               ]
+}

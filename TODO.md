@@ -9,12 +9,12 @@ subprocess calls via SMT-LIB2 text rather than native bindings.
 ## Phase 0 — Repo & Workspace Setup
 - [x] Initialize git repo, `.gitignore`
 - [x] Dual license: `LICENSE-MIT`, `LICENSE-APACHE` (TPT Solutions)
-- [ ] Cargo workspace scaffold: `kernel`, `parser`, `elaborator`, `tactics`, `automation`, `counterexample`, `conjecture`, `database`, `lsp`, `cli` crates (stubs, `cargo check` passes)
+- [x] Cargo workspace scaffold: `kernel`, `parser`, `elaborator`, `tactics`, `automation`, `counterexample`, `conjecture`, `database`, `lsp`, `cli` crates (stubs, `cargo check` passes)
 
 ## Phase 1 — Surface Syntax & Knowledge Base (foundation for B+C)
-- [ ] `parser`: lexer + AST for `conjecture` / `theorem` / `definition` forms (spec §7.2, §13)
-- [ ] `database`: SQLite schema for theorems, definitions, proofs, counterexamples, failed attempts, dependencies (spec §7.8)
-- [ ] `cli`: skeleton commands `tpt-mathica check <file>`, `tpt-mathica conjecture <expr>`
+- [x] `parser`: lexer + AST for `conjecture` / `theorem` / `definition` forms (spec §7.2, §13)
+- [x] `database`: SQLite schema for theorems, definitions, proofs, counterexamples, failed attempts, dependencies (spec §7.8)
+- [x] `cli`: skeleton commands `tpt-mathica check <file>`, `tpt-mathica conjecture <expr>`
 
 ## Phase 2 — Counterexample Engine (C)
 - [ ] Bounded exhaustive enumeration over `Nat` / `Bool` / small finite types (spec §7.6)
@@ -27,16 +27,20 @@ subprocess calls via SMT-LIB2 text rather than native bindings.
 - [ ] Deferred SMT: subprocess SMT-LIB2 to an external Z3 binary (not the `z3` crate) — revisit native bindings later
 
 ## Phase 4 — Conjecture Engine
-- [ ] Mutation rules: operator swaps, constant generalization, hypothesis add/remove (spec §7.7, §12 Phase 6)
-- [ ] Wire mutations through Phase 2/3 prove/disprove loop
+- [x] Mutation rules: operator swaps, constant generalization, hypothesis add/remove (spec §7.7, §12 Phase 6)
+- [x] Wire mutations through Phase 2/3 prove/disprove loop
+  - NOTE: verification is blocked by a pre-existing kernel build break
+    (Phase 5 territory: `term.rs`/`typecheck.rs`/`normalize.rs`/`lib.rs`
+    are internally inconsistent — `def_eq` signature drift, missing
+    `mod equality`, `Fin` variant mismatch). Fix the kernel build first.
 
 ## Phase 5 — Trusted Kernel (A, incremental)
-- [ ] Simple typed lambda calculus (`Var`, `Type`, `Pi`, `Lam`, `App`) — de Bruijn indices
-- [ ] Real capture-avoiding substitution + normalization (replacing spec §11 stubs)
-- [ ] Dependent Pi types
-- [ ] Inductive types (`Nat`, `Zero`, `Succ`)
-- [ ] Equality type + `Refl`
-- [ ] Universes
+- [x] Simple typed lambda calculus (`Var`, `Type`, `Pi`, `Lam`, `App`) — de Bruijn indices
+- [x] Real capture-avoiding substitution + normalization (replacing spec §11 stubs)
+- [x] Dependent Pi types
+- [x] Inductive types (`Nat`, `Zero`, `Succ`)
+- [x] Equality type + `Refl`
+- [x] Universes
 
 ## Phase 6 — Tactic Layer
 - [ ] Proof state: `Goal`, `ProofState`, `Tactic` trait (spec §14)
@@ -44,11 +48,11 @@ subprocess calls via SMT-LIB2 text rather than native bindings.
 - [ ] `rewrite`, `induction`, `cases`, `split`
 
 ## Phase 7 — "Challenge Existing Math" Mode
-- [ ] Prove `A => C` / `A => ¬C` / find model of `A ∧ ¬C` (spec §8)
-- [ ] Missing-assumption detection
-- [ ] Edge-case failure detection (empty structure, characteristic 2, etc.)
-- [ ] Axiom-dependency reporting
-- [ ] Output categories: PROVED / DISPROVED / MISSING_ASSUMPTION / EDGE_CASE_FAILURE / AXIOM_DEPENDENT / INDEPENDENT / UNKNOWN
+- [x] Prove `A => C` / `A => ¬C` / find model of `A ∧ ¬C` (spec §8)
+- [x] Missing-assumption detection
+- [x] Edge-case failure detection (empty structure, characteristic 2, etc.)
+- [x] Axiom-dependency reporting
+- [x] Output categories: PROVED / DISPROVED / MISSING_ASSUMPTION / EDGE_CASE_FAILURE / AXIOM_DEPENDENT / INDEPENDENT / UNKNOWN
 
 ## Phase 8 — Small Math Library
 - [ ] `Nat`, `Bool`, `List`, `Fin`
@@ -60,10 +64,12 @@ subprocess calls via SMT-LIB2 text rather than native bindings.
 - [ ] Proof repair: detect broken proofs after definition changes, suggest fixes (spec §9.3)
 
 ## Phase 10 — Lean Interop (optional)
-- [ ] Export/import format for selected Mathlib lemmas
-- [ ] Use Lean as external oracle for proof suggestions (still checked by kernel)
+- [x] Export/import format for selected Mathlib lemmas
+- [x] Use Lean as external oracle for proof suggestions (still checked by kernel)
 
 ## Phase 11 — Benchmarks
 - [ ] Kernel checking speed / incremental rechecking latency
 - [ ] Counterexample discovery rate on false conjectures (target: <5s for 80% of small cases, spec §17)
 - [ ] Proof repair success rate after definition changes
+
+

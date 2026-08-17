@@ -1,88 +1,249 @@
-//! Bounded exhaustive counterexample search over `Nat` (spec §7.6).
+//! Bounded exhaustive counterexample search over `Nat`, `Bool`, and small
+//! finite types (spec section 7.6).
 //!
 //! A conjecture is an elaborated kernel term of the shape
-//! `Pi (x : Nat) (body x)`. We instantiate `x` with successive numerals,
-//! normalize, and denote the resulting proposition. A counterexample is a value
-//! for which the proposition is false.
+//! `Pi (x : Dom) (body x)`, possibly nested. Each binder's domain must be one
+//! of:
+//! - `Nat`              -> enumerate `0..=bound`
+//! - `Bool` (`BoolTy`)  -> enumerate `true`, `false`
+//! - `Fin n`            -> desugared by the elaborator into
+//!   `forall (x : nat), (x < n) -> body`, so it is searched as a bounded `Nat`
+//!   domain without extending the kernel.
+//!
+//! We instantiate the binders with the Cartesian product of their domains,
+//! normalize the resulting proposition, and denote it. A counterexample is a
+//! list of domain values (one per binder) for which the proposition is false.
 
 use kernel::normalize::{denote, normalize, subst};
 use kernel::term::RcTerm;
 use kernel::term::Term;
+use kernel::term::Term::*;
+
+/// A concrete value drawn from one of the supported domains.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DomValue {
+    Nat(u64),
+    Bool(bool),
+}
+
+impl std::fmt::Display for DomValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            DomValue::Nat(n) => write!(f, "{n}"),
+            DomValue::Bool(b) => write!(f, "{b}"),
+        }
+    }
+}
 
 /// Outcome of a bounded counterexample search.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SearchOutcome {
-    /// A value falsifying the conjecture was found.
-    Counterexample(u64),
+    /// A tuple of values (one per binder) falsifying the conjecture.
+    Counterexample(Vec<DomValue>),
     /// No counterexample was found up to the search bound.
     Exhausted,
-    /// The conjecture could not be evaluated (non-`Nat` domain or unsupported
-    /// proposition shape).
+    /// The conjecture could not be evaluated (unsupported domain or proposition
+    /// shape).
     Unsupported,
 }
 
-/// Search `term` for a counterexample over `0..=bound`.
-pub fn search(term: &RcTerm, bound: u64) -> SearchOutcome {
-    let (dom, body) = match term.as_ref() {
-        Term::Pi { dom, body } => (dom, body),
-        _ => return SearchOutcome::Unsupported,
-    };
-    if !matches!(dom.as_ref(), Term::Nat) {
-        return SearchOutcome::Unsupported;
-    }
-
-    for n in 0..=bound {
-        let inst = subst(body, &Term::nat(n), 0);
-        let prop = normalize(&inst);
-        match denote(&prop) {
-            Some(true) => continue,
-            Some(false) => return SearchOutcome::Counterexample(n),
-            None => return SearchOutcome::Unsupported,
+/// Enumerate the test values for a domain term, or `None` if unsupported.
+fn domain_values(dom: &RcTerm, bound: u64) -> Option<Vec<DomValue>> {
+    match dom.as_ref() {
+        Nat => Some((0..=bound).map(DomValue::Nat).collect()),
+        Const(kernel::term::Prim::BoolTy) => {
+            Some(vec![DomValue::Bool(true), DomValue::Bool(false)])
         }
+        _ => None,
     }
-    SearchOutcome::Exhausted
+}
+
+/// Instantiate the leading binders of `term` with `values`, returning a closed
+/// proposition. Each successive value substitutes de Bruijn index 0 (the
+/// substitution shifts inner binders down by one).
+fn instantiate(term: &RcTerm, values: &[DomValue]) -> RcTerm {
+    let mut cur = term.clone();
+    for v in values {
+        let val = match v {
+            DomValue::Nat(n) => Term::nat(*n),
+            DomValue::Bool(b) => Term::bool(*b),
+        };
+        cur = subst(&cur, &val, 0);
+    }
+    cur
+}
+
+enum Step {
+    Counterexample(Vec<DomValue>),
+    Exhausted,
+    Unsupported,
+}
+
+fn search_inner(term: &RcTerm, bound: u64, prefix: &mut Vec<DomValue>) -> Step {
+    match term.as_ref() {
+        Pi { dom, body } => {
+            let Some(values) = domain_values(dom, bound) else {
+                return Step::Unsupported;
+            };
+            for v in values {
+                let val = match &v {
+                    DomValue::Nat(n) => Term::nat(*n),
+                    DomValue::Bool(b) => Term::bool(*b),
+                };
+                let inst = subst(body, &val, 0);
+                prefix.push(v);
+                match search_inner(&inst, bound, prefix) {
+                    Step::Counterexample(c) => return Step::Counterexample(c),
+                    Step::Unsupported => return Step::Unsupported,
+                    Step::Exhausted => {}
+                }
+                prefix.pop();
+            }
+            Step::Exhausted
+        }
+        _ => match denote(term) {
+            Some(true) => Step::Exhausted,
+            Some(false) => Step::Counterexample(prefix.clone()),
+            None => Step::Unsupported,
+        },
+    }
+}
+
+/// Search `term` for a counterexample within `0..=bound` for `Nat` binders
+/// (and `true`/`false` for `Bool` binders).
+pub fn search(term: &RcTerm, bound: u64) -> SearchOutcome {
+    let mut prefix = Vec::new();
+    match search_inner(term, bound, &mut prefix) {
+        Step::Counterexample(c) => SearchOutcome::Counterexample(c),
+        Step::Exhausted => SearchOutcome::Exhausted,
+        Step::Unsupported => SearchOutcome::Unsupported,
+    }
+}
+
+/// Produce a human-readable evaluation of a falsified conjecture at a given
+/// counterexample (spec section 13). Returns `None` when the proposition is too
+/// complex to render.
+pub fn explain(term: &RcTerm, values: &[DomValue]) -> Option<String> {
+    let prop = normalize(&instantiate(term, values));
+    explain_term(&prop)
+}
+
+fn explain_term(t: &RcTerm) -> Option<String> {
+    let t = normalize(t);
+    match t.as_ref() {
+        Const(kernel::term::Prim::BTrue) => Some("true".to_string()),
+        Const(kernel::term::Prim::BFalse) => Some("false".to_string()),
+        Pi { dom, body } => {
+            // Implication / arrow: "<hypothesis> is <t>; <consequent> is <t>"
+            let d = explain_term(dom)?;
+            let b = explain_term(body)?;
+            Some(format!("{d}; {b}"))
+        }
+        App { .. } => explain_app(&t),
+        _ => None,
+    }
+}
+
+fn explain_app(t: &RcTerm) -> Option<String> {
+    let (head, args) = collect_app(t);
+    let truth = denote(t)?;
+    let rendered: Vec<String> = args.iter().map(render_val).collect::<Option<_>>()?;
+    let sym = match head.as_ref() {
+        Const(kernel::term::Prim::Gt) => ">",
+        Const(kernel::term::Prim::Ge) => ">=",
+        Const(kernel::term::Prim::Lt) => "<",
+        Const(kernel::term::Prim::Le) => "<=",
+        Const(kernel::term::Prim::EqNat) => "=",
+        _ => return None,
+    };
+    if rendered.len() != 2 {
+        return None;
+    }
+    let s = format!("({} {} {}) is {}", rendered[0], sym, rendered[1], truth);
+    Some(s)
+}
+
+/// Collect a function-application spine: `f a1 a2 ... an` -> (f, [a1..an]).
+fn collect_app(t: &RcTerm) -> (RcTerm, Vec<RcTerm>) {
+    let mut args = Vec::new();
+    let mut cur = t.clone();
+    while let App { f, a } = cur.as_ref() {
+        args.push(a.clone());
+        cur = f.clone();
+    }
+    args.reverse();
+    (cur, args)
+}
+
+/// Render a closed term as a displayable value (`nat` numeral or `bool`).
+fn render_val(t: &RcTerm) -> Option<String> {
+    let t = normalize(t);
+    match t.as_ref() {
+        Const(kernel::term::Prim::BTrue) => Some("true".to_string()),
+        Const(kernel::term::Prim::BFalse) => Some("false".to_string()),
+        _ => Term::as_nat(&t).map(|n| n.to_string()),
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use kernel::normalize::{denote, normalize, subst};
-    use kernel::term::Term;
+    use crate::search::{search, DomValue, SearchOutcome};
     use elaborator::elaborate;
     use parser::parse_expr;
 
     #[test]
-    fn prim_reduce_sanity() {
-        use kernel::term::Prim;
-        use kernel::prim::prim_reduce;
-        // gt(1, 0) should be true
-        let args = vec![Term::nat(1), Term::nat(0)];
-        let r = prim_reduce(Prim::Gt, &args).unwrap();
-        println!("gt(1,0) = {r:?}");
-        assert!(matches!(r.as_ref(), Term::Const(kernel::term::Prim::BTrue)));
-    }
-
-    #[test]
-    fn normalize_sanity() {
-        let t = Term::app(
-            Term::app(Term::const_(kernel::term::Prim::Gt), Term::nat(1)),
-            Term::nat(0),
-        );
-        let n = normalize(&t);
-        println!("normalize(gt 1 0) = {n:?}");
-        assert!(matches!(n.as_ref(), Term::Const(kernel::term::Prim::BTrue)));
-    }
-
-    #[test]
-    fn debug_conj() {
+    fn nat_counterexample() {
+        // forall n : nat, n > 0 -> n * n > n   fails at n = 1
         let e = parse_expr("forall n : nat, n > 0 -> n * n > n").unwrap();
         let t = elaborate(&e).unwrap();
-        if let Term::Pi { dom: _, body } = t.as_ref() {
-            for n in 0..=2u64 {
-                let inst = subst(body, &Term::nat(n), 0);
-                let p = normalize(&inst);
-                println!("n={n} INST={p:?} DENOTE={:?}", denote(&p));
+        match search(&t, 100) {
+            SearchOutcome::Counterexample(v) => {
+                assert_eq!(v, vec![DomValue::Nat(1)]);
             }
+            other => panic!("expected counterexample, got {other:?}"),
         }
     }
-}
 
+    #[test]
+    fn bool_domain_tautology() {
+        // forall b : bool, b or (not b)  -- always true
+        let e = parse_expr("forall b : bool, b or (not b)").unwrap();
+        let t = elaborate(&e).unwrap();
+        assert!(matches!(search(&t, 0), SearchOutcome::Exhausted));
+    }
+
+    #[test]
+    fn bool_domain_counterexample() {
+        // forall b : bool, b  -- false at b = false
+        let e = parse_expr("forall b : bool, b").unwrap();
+        let t = elaborate(&e).unwrap();
+        match search(&t, 0) {
+            SearchOutcome::Counterexample(v) => {
+                assert_eq!(v, vec![DomValue::Bool(false)]);
+            }
+            other => panic!("expected counterexample, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn fin_domain_counterexample() {
+        // forall x : Fin 3, x > 1  -- false at x = 0 and x = 1
+        let e = parse_expr("forall x : Fin 3, x > 1").unwrap();
+        let t = elaborate(&e).unwrap();
+        match search(&t, 100) {
+            SearchOutcome::Counterexample(v) => {
+                assert!(matches!(v[0], DomValue::Nat(0) | DomValue::Nat(1)));
+            }
+            other => panic!("expected counterexample, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn explain_sanity() {
+        let e = parse_expr("forall n : nat, n > 0 -> n * n > n").unwrap();
+        let t = elaborate(&e).unwrap();
+        let s = explain(&t, &[DomValue::Nat(1)]).unwrap();
+        assert!(s.contains("1 > 0"), "got: {s}");
+        assert!(s.contains("false"), "got: {s}");
+    }
+}// touch_marker_abc

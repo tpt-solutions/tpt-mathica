@@ -21,6 +21,8 @@ pub fn prim_type(p: Prim) -> RcTerm {
         P::Gt | P::Ge | P::Lt | P::Le | P::EqNat => nat_to_bool(),
         P::And | P::Or => bool_bool_to_bool(),
         P::Not => bool_to_bool(),
+        P::NatRec => nat_rec_type(),
+        P::Transport => transport_type(),
     }
 }
 
@@ -34,6 +36,7 @@ pub fn prim_arity(p: Prim) -> usize {
         P::BoolTy | P::BTrue | P::BFalse => 0,
         P::Not => 1,
         P::Add | P::Mul | P::Sub | P::Gt | P::Ge | P::Lt | P::Le | P::And | P::Or | P::EqNat => 2,
+        P::NatRec | P::Transport => 0,
     }
 }
 
@@ -94,4 +97,76 @@ fn as_bool(t: &RcTerm) -> Option<bool> {
         Term::Const(P::BFalse) => Some(false),
         _ => None,
     }
+}
+
+/// Small named-environment builder used to construct the closed types of the
+/// `NatRec` and `Transport` primitives without hand-writing de Bruijn indices.
+struct Builder {
+    env: Vec<String>,
+}
+
+impl Builder {
+    fn new() -> Self {
+        Builder { env: Vec::new() }
+    }
+
+    fn var(&self, name: &str) -> RcTerm {
+        let n = self.env.len();
+        for i in 0..n {
+            if self.env[n - 1 - i] == name {
+                return Term::var(i as u32);
+            }
+        }
+        panic!("builder: unbound variable {name}")
+    }
+
+    fn pi(&mut self, x: &str, dom: RcTerm, body: impl FnOnce(&mut Builder) -> RcTerm) -> RcTerm {
+        self.env.push(x.to_string());
+        let b = body(self);
+        self.env.pop();
+        Term::pi(dom, b)
+    }
+
+    fn app(&self, f: RcTerm, a: RcTerm) -> RcTerm {
+        Term::app(f, a)
+    }
+}
+
+/// `NatRec : (P : Nat -> Type) -> P 0 -> ((n : Nat) -> P n -> P (succ n)) -> (n : Nat) -> P n`
+fn nat_rec_type() -> RcTerm {
+    let mut b = Builder::new();
+    let nat = Rc::new(Nat);
+    let t0 = Term::sort(Level::zero());
+    b.pi("P", Term::pi(nat.clone(), t0.clone()), |b| {
+        let p0 = b.app(b.var("P"), Rc::new(Zero));
+        b.pi("z", p0, |b| {
+            let stype = b.pi("n", nat.clone(), |b| {
+                let pn = b.app(b.var("P"), b.var("n"));
+                let psn = b.app(b.var("P"), Term::succ(b.var("n")));
+                Term::pi(pn, psn)
+            });
+            b.pi("s", stype, |b| {
+                b.pi("n", nat.clone(), |b| b.app(b.var("P"), b.var("n")))
+            })
+        })
+    })
+}
+
+/// `transport : (A : Type) -> (P : A -> Type) -> (a b : A) -> Eq A a b -> P a -> P b`
+fn transport_type() -> RcTerm {
+    let mut b = Builder::new();
+    let t0 = Term::sort(Level::zero());
+    b.pi("A", t0.clone(), |b| {
+        b.pi("P", Term::pi(b.var("A"), t0.clone()), |b| {
+            b.pi("a", b.var("A"), |b| {
+                b.pi("b", b.var("A"), |b| {
+                    let eq = Term::eq(b.var("A"), b.var("a"), b.var("b"));
+                    b.pi("e", eq, |b| {
+                        let pa = b.app(b.var("P"), b.var("a"));
+                        b.pi("p", pa, |b| b.app(b.var("P"), b.var("b")))
+                    })
+                })
+            })
+        })
+    })
 }

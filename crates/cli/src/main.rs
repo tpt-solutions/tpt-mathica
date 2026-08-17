@@ -7,6 +7,7 @@ use elaborator::elaborate;
 use kernel::{infer, Context};
 use parser::ast::{Decl, Exp};
 use parser::{parse_decls, parse_expr};
+use challenge::{parse_challenge, run as run_challenge};
 
 const DEFAULT_BOUND: u64 = 100;
 
@@ -19,6 +20,7 @@ fn main() {
     match args[0].as_str() {
         "conjecture" => cmd_conjecture(&args[1..]),
         "check" => cmd_check(&args[1..]),
+        "challenge" => cmd_challenge(&args[1..]),
         "--help" | "-h" => print_help(),
         other => {
             eprintln!("unknown subcommand: {other}");
@@ -32,12 +34,41 @@ fn print_help() {
     println!("tpt-mathica - mathematical reasoning lab");
     println!();
     println!("USAGE:");
-    println!("  tpt-mathica conjecture <expr>   search for a counterexample to <expr>");
-    println!("  tpt-mathica check <file>         type-check declarations in <file>");
+    println!("  tpt-mathica conjecture <expr> [--random [N]]   search for a counterexample");
+    println!("  tpt-mathica check <file>                     type-check declarations");
+    println!("  tpt-mathica challenge <file> [--bound N]      challenge a claim against assumptions (spec §8)");
+    println!();
+    println!("OPTIONS:");
+    println!("  --random [N]   use randomized property testing (N cases, default 256)");
+}
+
+/// Parse `conjecture` arguments into the conjecture expression and any flags.
+fn parse_conjecture_args(args: &[String]) -> (String, bool, u32) {
+    let mut expr_parts = Vec::new();
+    let mut random = false;
+    let mut cases: u32 = 256;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--random" => {
+                random = true;
+                // Optional case count in the next argument.
+                if i + 1 < args.len() {
+                    if let Ok(n) = args[i + 1].parse::<u32>() {
+                        cases = n;
+                        i += 1;
+                    }
+                }
+            }
+            other => expr_parts.push(other.to_string()),
+        }
+        i += 1;
+    }
+    (expr_parts.join(" "), random, cases)
 }
 
 fn cmd_conjecture(args: &[String]) {
-    let input = args.join(" ");
+    let (input, random, cases) = parse_conjecture_args(args);
     let exp = match parse_expr(&input) {
         Ok(e) => e,
         Err(err) => {
@@ -54,11 +85,31 @@ fn cmd_conjecture(args: &[String]) {
         }
     };
 
-    println!("Searching for counterexample (bound = {DEFAULT_BOUND})...");
-    match counterexample::search(&term, DEFAULT_BOUND) {
-        counterexample::SearchOutcome::Counterexample(n) => {
+    println!("Searching for counterexample...");
+    let outcome = if random {
+        println!("  method = randomized property testing (cases = {cases})");
+        counterexample::proptest_search(&term, cases, None)
+    } else {
+        println!("  method = bounded exhaustive enumeration (bound = {DEFAULT_BOUND})");
+        counterexample::search(&term, DEFAULT_BOUND)
+    };
+
+    match outcome {
+        counterexample::SearchOutcome::Counterexample(vals) => {
+            let assignment = vals
+                .iter()
+                .map(|v| v.to_string())
+                .collect::<Vec<_>>()
+                .join(", ");
             println!();
-            println!("Found counterexample: n = {n}");
+            println!("Found counterexample: {assignment}");
+            if let Some(eval) = counterexample::explain(&term, &vals) {
+                println!();
+                println!("Evaluation:");
+                for line in eval.split(';') {
+                    println!("  {line}");
+                }
+            }
             println!();
             println!("Suggested repaired conjecture:");
             let repairs = counterexample::suggest_repairs(&exp, DEFAULT_BOUND);
@@ -72,7 +123,11 @@ fn cmd_conjecture(args: &[String]) {
         }
         counterexample::SearchOutcome::Exhausted => {
             println!();
-            println!("No counterexample found up to {DEFAULT_BOUND}.");
+            if random {
+                println!("No counterexample found in {cases} random cases.");
+            } else {
+                println!("No counterexample found up to {DEFAULT_BOUND}.");
+            }
         }
         counterexample::SearchOutcome::Unsupported => {
             println!();
@@ -112,7 +167,7 @@ fn free_vars_inner(exp: &Exp, bound: &mut HashSet<String>, out: &mut Vec<String>
                 out.push(x.clone());
             }
         }
-        Exp::Num(_) | Exp::Type | Exp::Nat | Exp::Bool | Exp::True | Exp::False => {}
+        Exp::Num(_) | Exp::Type | Exp::Nat | Exp::Bool | Exp::Fin(_) | Exp::True | Exp::False => {}
         Exp::Forall(x, t, b) | Exp::Fun(x, t, b) => {
             free_vars_inner(t, bound, out);
             bound.insert(x.clone());
@@ -166,6 +221,56 @@ fn cmd_check(args: &[String]) {
     }
 }
 
+fn cmd_challenge(args: &[String]) {
+    let mut bound: u64 = DEFAULT_BOUND;
+    let mut file: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--bound" => {
+                if let Some(next) = args.get(i + 1).and_then(|s| s.parse::<u64>().ok()) {
+                    bound = next;
+                }
+                i += 2;
+            }
+            other => {
+                if file.is_none() {
+                    file = Some(other.to_string());
+                }
+                i += 1;
+            }
+        }
+    }
+    let Some(path) = file else {
+        eprintln!("challenge: expected a file path");
+        exit(2);
+    };
+    let src = match std::fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(err) => {
+            eprintln!("cannot read {path}: {err}");
+            exit(1);
+        }
+    };
+    let ch = match parse_challenge(&src) {
+        Ok(c) => c,
+        Err(err) => {
+            eprintln!("parse error: {err}");
+            exit(1);
+        }
+    };
+    // Run on a thread with a large stack: the challenge engine probes the whole
+    // domain and the trusted kernel builds unary numerals, whose deep `Rc` chains
+    // overflow the default 2 MB stack when bound × bound is large.
+    let report = std::thread::Builder::new()
+        .stack_size(256 * 1024 * 1024)
+        .spawn(move || run_challenge(&ch, bound))
+        .unwrap()
+        .join()
+        .unwrap();
+    println!("{report}");
+}
+
 fn decl_name(decl: &Decl) -> &str {
     match decl {
         Decl::Theorem { name, .. } | Decl::Definition { name, .. } | Decl::Conjecture { name, .. } => name,
@@ -195,4 +300,3 @@ fn check_decl(ctx: &mut Context, decl: &Decl) -> Result<(), String> {
         }
     }
 }
-

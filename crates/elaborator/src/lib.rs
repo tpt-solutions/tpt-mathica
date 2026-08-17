@@ -55,7 +55,30 @@ fn elab(env: &mut Env, exp: &Exp) -> Result<RcTerm, String> {
         Exp::Bool => Ok(Rc::new(Const(Prim::BoolTy))),
         Exp::True => Ok(Rc::new(Const(Prim::BTrue))),
         Exp::False => Ok(Rc::new(Const(Prim::BFalse))),
+        // `Fin` only appears as a binder domain (`forall x : Fin k, ...`); the
+        // desugaring happens in the `Forall` arm above. As a standalone
+        // expression it is meaningless.
+        Exp::Fin(_) => Err("`Fin` may only appear as a binder domain".to_string()),
         Exp::Forall(x, ty, body) => {
+            // `forall x : Fin k, body` desugars to
+            // `forall (x : nat), (x < k) -> body` so the bounded finite domain
+            // is handled by the ordinary `Nat` enumeration without extending
+            // the kernel (spec §7.6).
+            if let Exp::Fin(k) = ty.as_ref() {
+                let desugared = Exp::Forall(
+                    x.clone(),
+                    Box::new(Exp::Nat),
+                    Box::new(Exp::Arrow(
+                        Box::new(Exp::Bin(
+                            BinOp::Lt,
+                            Box::new(Exp::Var(x.clone())),
+                            Box::new(Exp::Num(*k)),
+                        )),
+                        body.clone(),
+                    )),
+                );
+                return elab(env, &desugared);
+            }
             let ty_t = elab(env, ty)?;
             env.push(x);
             let body_t = elab(env, body)?;
@@ -124,4 +147,75 @@ pub fn elaborate_decl(decl: &Decl) -> Result<RcTerm, String> {
         Decl::Theorem { ty, .. } | Decl::Conjecture { ty, .. } => elaborate(ty),
         Decl::Definition { body, .. } => elaborate(body),
     }
+}
+
+/// Elaborate `exp` with a seeded *global* environment: `globals` maps
+/// previously-defined top-level names to their kernel types, in declaration
+/// order. A later declaration may thus reference an earlier definition. The
+/// global names occupy de Bruijn indices `0..globals.len()` (0 = first), which
+/// matches the order in which a kernel `Context` is populated, so elaborated
+/// terms type-check against that same context.
+pub fn elaborate_with(globals: &[(String, RcTerm)], exp: &Exp) -> Result<RcTerm, String> {
+    let mut env = Env::default();
+    for (name, _ty) in globals {
+        env.push(name);
+    }
+    elab(&mut env, exp)
+}
+
+/// Type-check a whole program (sequence of declarations) under a shared global
+/// environment, so later declarations may depend on earlier definitions. This
+/// is the single source of truth used by both the CLI `check` command and the
+/// LSP server. Returns, for each declaration, its name paired with `Ok(())` or
+/// an error message. The outer `Result` is `Err` only when the source does not
+/// parse.
+pub fn check_program(src: &str) -> Result<Vec<(String, Result<(), String>)>, String> {
+    use kernel::{infer, Context};
+    use kernel::normalize::def_eq;
+
+    let decls = parser::parse_decls(src)?;
+    let mut globals: Vec<(String, RcTerm)> = Vec::new();
+    let mut ctx = Context::new();
+    let mut out: Vec<(String, Result<(), String>)> = Vec::new();
+
+    for decl in &decls {
+        match decl {
+            Decl::Definition { name, ty, body } => {
+                let t_ty = match elaborate_with(&globals, ty) {
+                    Ok(t) => t,
+                    Err(e) => {
+                        out.push((name.clone(), Err(e)));
+                        continue;
+                    }
+                };
+                ctx.push(t_ty.clone());
+                globals.push((name.clone(), t_ty.clone()));
+                let res = (|| {
+                    let t_body = elaborate_with(&globals, body)?;
+                    let inferred = infer(&ctx, &t_body).map_err(|e| e.to_string())?;
+                    if !def_eq(&inferred, &t_ty) {
+                        return Err(format!(
+                            "definition body has type {inferred:?}, expected {t_ty:?}"
+                        ));
+                    }
+                    Ok(())
+                })();
+                out.push((name.clone(), res));
+            }
+            Decl::Theorem { name, ty, .. } | Decl::Conjecture { name, ty, .. } => {
+                let res = (|| {
+                    let t = elaborate_with(&globals, ty)?;
+                    let inferred = infer(&ctx, &t).map_err(|e| e.to_string())?;
+                    if !matches!(inferred.as_ref(), Term::Sort(_)) {
+                        return Err(format!(
+                            "statement is not a proposition/type: {inferred:?}"
+                        ));
+                    }
+                    Ok(())
+                })();
+                out.push((name.clone(), res));
+            }
+        }
+    }
+    Ok(out)
 }

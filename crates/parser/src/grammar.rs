@@ -210,6 +210,14 @@ impl Parser {
                 self.next();
                 Ok(Exp::Nat)
             }
+            Tok::Fin => {
+                self.next();
+                let n = match self.next() {
+                    Tok::Num(v) => v,
+                    other => return Err(format!("expected a size after `fin`, found {other:?}")),
+                };
+                Ok(Exp::Fin(n))
+            }
             Tok::Bool => {
                 self.next();
                 Ok(Exp::Bool)

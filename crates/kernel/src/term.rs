@@ -34,6 +34,10 @@ pub enum Prim {
     Not,
     /// `eqNat : Nat -> Nat -> Bool`
     EqNat,
+    /// `NatRec : (P : Nat -> Type) -> P 0 -> ((n : Nat) -> P n -> P (succ n)) -> (n : Nat) -> P n`
+    NatRec,
+    /// `transport : (A : Type) -> (P : A -> Type) -> (a b : A) -> Eq A a b -> P a -> P b`
+    Transport,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

@@ -1,4 +1,4 @@
-[package]
+﻿[package]
 name = "lsp"
 version.workspace = true
 edition.workspace = true
@@ -7,5 +7,11 @@ license.workspace = true
 [dependencies]
 kernel.workspace = true
 parser.workspace = true
+elaborator.workspace = true
+automation.workspace = true
+counterexample.workspace = true
 database.workspace = true
+serde.workspace = true
 tracing.workspace = true
+tower-lsp = "0.20"
+tokio = { version = "1", features = ["rt-multi-thread", "io-std"] }

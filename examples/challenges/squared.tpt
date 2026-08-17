@@ -1,0 +1,8 @@
+variables:
+  n : nat
+
+assumptions:
+  n > 0
+
+claim:
+  n * n > n

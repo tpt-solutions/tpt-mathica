@@ -1,0 +1,5 @@
+variables:
+  n : nat
+
+claim:
+  n + 0 = n

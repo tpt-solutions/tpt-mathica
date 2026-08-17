@@ -9,8 +9,10 @@ members = [
   "crates/counterexample",
   "crates/conjecture",
   "crates/database",
+  "crates/challenge",
   "crates/lsp",
   "crates/cli",
+  "crates/lean_interop",
 ]
 
 [workspace.package]
@@ -35,6 +37,7 @@ rusqlite = { version = "0.31", features = ["bundled"] }
 proptest = "1"
 
 kernel = { path = "crates/kernel" }
+lean_interop = { path = "crates/lean_interop" }
 parser = { path = "crates/parser" }
 elaborator = { path = "crates/elaborator" }
 tactics = { path = "crates/tactics" }
@@ -42,3 +45,5 @@ automation = { path = "crates/automation" }
 counterexample = { path = "crates/counterexample" }
 conjecture = { path = "crates/conjecture" }
 database = { path = "crates/database" }
+challenge = { path = "crates/challenge" }
+

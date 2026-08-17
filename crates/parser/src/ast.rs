@@ -24,6 +24,9 @@ pub enum Exp {
     Nat,
     /// The `Bool` type keyword.
     Bool,
+    /// `Fin n` - the finite type with `n` elements (spec section 7.6). Desugared
+    /// by the elaborator into a bounded `Nat` domain.
+    Fin(u64),
     /// `true`
     True,
     /// `false`
@@ -88,6 +91,7 @@ impl std::fmt::Display for Exp {
             Exp::Type => write!(f, "Type"),
             Exp::Nat => write!(f, "nat"),
             Exp::Bool => write!(f, "bool"),
+            Exp::Fin(n) => write!(f, "Fin {n}"),
             Exp::True => write!(f, "true"),
             Exp::False => write!(f, "false"),
             Exp::Forall(x, t, b) => write!(f, "forall {x} : {t}, {b}"),
