@@ -1,0 +1,17 @@
+[package]
+name = "benchmarks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kernel.workspace = true
+parser.workspace = true
+elaborator.workspace = true
+counterexample.workspace = true
+automation.workspace = true
+challenge.workspace = true
+
+[[bin]]
+name = "benchmarks"
+path = "src/main.rs"

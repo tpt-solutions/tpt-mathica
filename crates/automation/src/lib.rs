@@ -1,10 +1,19 @@
 ﻿//! Automation orchestrator (spec 7.5): a small, sound prover used by the
-//! conjecture engine and the LSP proof-repair path.
+//! conjecture engine and the LSP proof-repair path, plus external-oracle
+//! integrations (equality saturation via `egg`, subprocess ATP, deferred SMT).
+
+pub mod atp;
+pub mod simplify;
+pub mod smt;
 
 use kernel::normalize::{def_eq, normalize};
 use kernel::term::RcTerm;
 use kernel::term::Term::*;
 use kernel::term::Prim;
+
+pub use atp::{prove_atp, AtpConfig, AtpOutcome};
+pub use simplify::simplify;
+pub use smt::{prove_smt, SmtConfig, SmtOutcome};
 
 /// Result of a (bounded) proof attempt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -130,4 +139,67 @@ fn collect_app(t: &RcTerm) -> (RcTerm, Vec<RcTerm>) {
     }
     args.reverse();
     (cur, args)
+}
+
+/// Verdict from the combined automation pipeline. Distinguishes proofs the
+/// trusted kernel has *itself* certified (`Proved`) from those asserted only by
+/// an external oracle (`OracleProved`), which must still be kernel-checked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExternalVerdict {
+    /// Certified by the trusted structural prover.
+    Proved,
+    /// Asserted by an external ATP/SMT oracle; unverified until the kernel checks
+    /// the corresponding proof (spec §6 trust boundary).
+    OracleProved,
+    /// An oracle produced a model falsifying the statement.
+    Disproved,
+    /// No proof or disproof was found.
+    Unknown,
+    /// No external oracle binary was available.
+    Unavailable,
+}
+
+/// Try the sound structural prover first, then the external ATP and SMT
+/// oracles. The structural prover's `Proved` is the only kernel-certified
+/// result; oracle results are reported separately so callers re-check them.
+pub fn prove_external(term: &RcTerm, atp: &AtpConfig, smt: &SmtConfig) -> ExternalVerdict {
+    if prove(term).is_proved() {
+        return ExternalVerdict::Proved;
+    }
+    match prove_atp(term, atp) {
+        AtpOutcome::Proved => return ExternalVerdict::OracleProved,
+        AtpOutcome::Disproved => return ExternalVerdict::Disproved,
+        _ => {}
+    }
+    match prove_smt(term, smt) {
+        SmtOutcome::Proved => ExternalVerdict::OracleProved,
+        SmtOutcome::Disproved { .. } => ExternalVerdict::Disproved,
+        _ => ExternalVerdict::Unknown,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn structural_proof_short_circuits_external() {
+        // `x >= x` is recognized structurally as true, so no oracle is needed.
+        let e = parser::parse_expr("forall x : nat, x >= x").unwrap();
+        let term = elaborator::elaborate(&e).unwrap();
+        let v = prove_external(
+            &term,
+            &AtpConfig {
+                binary: "missing".into(),
+                timeout_secs: 1,
+                extra_args: vec![],
+            },
+            &SmtConfig {
+                binary: "missing".into(),
+                timeout_secs: 1,
+                extra_args: vec![],
+            },
+        );
+        assert_eq!(v, ExternalVerdict::Proved);
+    }
 }

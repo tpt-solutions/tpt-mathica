@@ -82,24 +82,34 @@ enum Step {
 fn search_inner(term: &RcTerm, bound: u64, prefix: &mut Vec<DomValue>) -> Step {
     match term.as_ref() {
         Pi { dom, body } => {
-            let Some(values) = domain_values(dom, bound) else {
-                return Step::Unsupported;
-            };
-            for v in values {
-                let val = match &v {
-                    DomValue::Nat(n) => Term::nat(*n),
-                    DomValue::Bool(b) => Term::bool(*b),
-                };
-                let inst = subst(body, &val, 0);
-                prefix.push(v);
-                match search_inner(&inst, bound, prefix) {
-                    Step::Counterexample(c) => return Step::Counterexample(c),
-                    Step::Unsupported => return Step::Unsupported,
-                    Step::Exhausted => {}
+            if let Some(values) = domain_values(dom, bound) {
+                for v in values {
+                    let val = match &v {
+                        DomValue::Nat(n) => Term::nat(*n),
+                        DomValue::Bool(b) => Term::bool(*b),
+                    };
+                    let inst = subst(body, &val, 0);
+                    prefix.push(v);
+                    match search_inner(&inst, bound, prefix) {
+                        Step::Counterexample(c) => return Step::Counterexample(c),
+                        Step::Unsupported => return Step::Unsupported,
+                        Step::Exhausted => {}
+                    }
+                    prefix.pop();
                 }
-                prefix.pop();
+                Step::Exhausted
+            } else {
+                // The domain is not a concrete enumerable type, so this is a
+                // propositional implication `dom -> body`. Denote the whole
+                // (ground, after outer enumeration) proposition: `false` means
+                // the hypothesis holds and the consequent fails, i.e. a
+                // counterexample; `true` means this instance is satisfied.
+                match denote(term) {
+                    Some(true) => Step::Exhausted,
+                    Some(false) => Step::Counterexample(prefix.clone()),
+                    None => Step::Unsupported,
+                }
             }
-            Step::Exhausted
         }
         _ => match denote(term) {
             Some(true) => Step::Exhausted,

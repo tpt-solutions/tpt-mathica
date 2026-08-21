@@ -1,6 +1,8 @@
 ﻿//! Equality-saturation based simplification of arithmetic/logic kernel terms
 //! (spec 7.5), implemented with the `egg` library.
 
+use std::rc::Rc;
+
 use egg::{define_language, rewrite, AstSize, Extractor, Id, RecExpr, Runner, Rewrite};
 
 use kernel::term::Term::{self, *};
@@ -11,17 +13,17 @@ define_language! {
         Num(u64),
         Var(u32),
         B(bool),
-        "+" = Add(MExpr, MExpr),
-        "*" = Mul(MExpr, MExpr),
-        "-" = Sub(MExpr, MExpr),
-        ">" = Gt(MExpr, MExpr),
-        ">=" = Ge(MExpr, MExpr),
-        "<" = Lt(MExpr, MExpr),
-        "<=" = Le(MExpr, MExpr),
-        "eq" = Eq(MExpr, MExpr),
-        "and" = And(MExpr, MExpr),
-        "or" = Or(MExpr, MExpr),
-        "not" = Not(MExpr),
+        "+" = Add([Id; 2]),
+        "*" = Mul([Id; 2]),
+        "-" = Sub([Id; 2]),
+        ">" = Gt([Id; 2]),
+        ">=" = Ge([Id; 2]),
+        "<" = Lt([Id; 2]),
+        "<=" = Le([Id; 2]),
+        "eq" = Eq([Id; 2]),
+        "and" = And([Id; 2]),
+        "or" = Or([Id; 2]),
+        "not" = Not([Id; 1]),
     }
 }
 
@@ -47,16 +49,16 @@ fn to_egg(t: &RcTerm, out: &mut RecExpr<MExpr>) -> Option<Id> {
                     let l = to_egg(a2, out)?;
                     let r = to_egg(a, out)?;
                     let node = match p {
-                        Prim::Add => MExpr::Add(l, r),
-                        Prim::Mul => MExpr::Mul(l, r),
-                        Prim::Sub => MExpr::Sub(l, r),
-                        Prim::Gt => MExpr::Gt(l, r),
-                        Prim::Ge => MExpr::Ge(l, r),
-                        Prim::Lt => MExpr::Lt(l, r),
-                        Prim::Le => MExpr::Le(l, r),
-                        Prim::EqNat => MExpr::Eq(l, r),
-                        Prim::And => MExpr::And(l, r),
-                        Prim::Or => MExpr::Or(l, r),
+                        Prim::Add => MExpr::Add([l, r]),
+                        Prim::Mul => MExpr::Mul([l, r]),
+                        Prim::Sub => MExpr::Sub([l, r]),
+                        Prim::Gt => MExpr::Gt([l, r]),
+                        Prim::Ge => MExpr::Ge([l, r]),
+                        Prim::Lt => MExpr::Lt([l, r]),
+                        Prim::Le => MExpr::Le([l, r]),
+                        Prim::EqNat => MExpr::Eq([l, r]),
+                        Prim::And => MExpr::And([l, r]),
+                        Prim::Or => MExpr::Or([l, r]),
                         _ => return None,
                     };
                     return Some(out.add(node));
@@ -64,7 +66,7 @@ fn to_egg(t: &RcTerm, out: &mut RecExpr<MExpr>) -> Option<Id> {
             }
             if let Const(Prim::Not) = f.as_ref() {
                 let e = to_egg(a, out)?;
-                return Some(out.add(MExpr::Not(e)));
+                return Some(out.add(MExpr::Not([e])));
             }
             None
         }
@@ -79,17 +81,37 @@ fn egg_to_term(expr: &RecExpr<MExpr>, id: Id) -> RcTerm {
         MExpr::Var(i) => Term::var(*i),
         MExpr::B(true) => c(Prim::BTrue),
         MExpr::B(false) => c(Prim::BFalse),
-        MExpr::Add(l, r) => Term::app(Term::app(c(Prim::Add), egg_to_term(expr, *l)), egg_to_term(expr, *r)),
-        MExpr::Mul(l, r) => Term::app(Term::app(c(Prim::Mul), egg_to_term(expr, *l)), egg_to_term(expr, *r)),
-        MExpr::Sub(l, r) => Term::app(Term::app(c(Prim::Sub), egg_to_term(expr, *l)), egg_to_term(expr, *r)),
-        MExpr::Gt(l, r) => Term::app(Term::app(c(Prim::Gt), egg_to_term(expr, *l)), egg_to_term(expr, *r)),
-        MExpr::Ge(l, r) => Term::app(Term::app(c(Prim::Ge), egg_to_term(expr, *l)), egg_to_term(expr, *r)),
-        MExpr::Lt(l, r) => Term::app(Term::app(c(Prim::Lt), egg_to_term(expr, *l)), egg_to_term(expr, *r)),
-        MExpr::Le(l, r) => Term::app(Term::app(c(Prim::Le), egg_to_term(expr, *l)), egg_to_term(expr, *r)),
-        MExpr::Eq(l, r) => Term::app(Term::app(c(Prim::EqNat), egg_to_term(expr, *l)), egg_to_term(expr, *r)),
-        MExpr::And(l, r) => Term::app(Term::app(c(Prim::And), egg_to_term(expr, *l)), egg_to_term(expr, *r)),
-        MExpr::Or(l, r) => Term::app(Term::app(c(Prim::Or), egg_to_term(expr, *l)), egg_to_term(expr, *r)),
-        MExpr::Not(x) => Term::app(c(Prim::Not), egg_to_term(expr, *x)),
+        MExpr::Add([l, r]) => {
+            Term::app(Term::app(c(Prim::Add), egg_to_term(expr, *l)), egg_to_term(expr, *r))
+        }
+        MExpr::Mul([l, r]) => {
+            Term::app(Term::app(c(Prim::Mul), egg_to_term(expr, *l)), egg_to_term(expr, *r))
+        }
+        MExpr::Sub([l, r]) => {
+            Term::app(Term::app(c(Prim::Sub), egg_to_term(expr, *l)), egg_to_term(expr, *r))
+        }
+        MExpr::Gt([l, r]) => {
+            Term::app(Term::app(c(Prim::Gt), egg_to_term(expr, *l)), egg_to_term(expr, *r))
+        }
+        MExpr::Ge([l, r]) => {
+            Term::app(Term::app(c(Prim::Ge), egg_to_term(expr, *l)), egg_to_term(expr, *r))
+        }
+        MExpr::Lt([l, r]) => {
+            Term::app(Term::app(c(Prim::Lt), egg_to_term(expr, *l)), egg_to_term(expr, *r))
+        }
+        MExpr::Le([l, r]) => {
+            Term::app(Term::app(c(Prim::Le), egg_to_term(expr, *l)), egg_to_term(expr, *r))
+        }
+        MExpr::Eq([l, r]) => {
+            Term::app(Term::app(c(Prim::EqNat), egg_to_term(expr, *l)), egg_to_term(expr, *r))
+        }
+        MExpr::And([l, r]) => {
+            Term::app(Term::app(c(Prim::And), egg_to_term(expr, *l)), egg_to_term(expr, *r))
+        }
+        MExpr::Or([l, r]) => {
+            Term::app(Term::app(c(Prim::Or), egg_to_term(expr, *l)), egg_to_term(expr, *r))
+        }
+        MExpr::Not([x]) => Term::app(c(Prim::Not), egg_to_term(expr, *x)),
     }
 }
 
@@ -97,22 +119,22 @@ fn rules() -> Vec<Rewrite<MExpr, ()>> {
     vec![
         rewrite!("comm-add"; "(+ ?a ?b)" => "(+ ?b ?a)"),
         rewrite!("comm-mul"; "(* ?a ?b)" => "(* ?b ?a)"),
-        rewrite!("add-zero-r"; "(+ ?a (Num 0))" => "?a"),
-        rewrite!("add-zero-l"; "(+ (Num 0) ?a)" => "?a"),
-        rewrite!("mul-zero"; "(* ?a (Num 0))" => "(Num 0)"),
-        rewrite!("mul-one"; "(* ?a (Num 1))" => "?a"),
-        rewrite!("sub-zero"; "(- ?a (Num 0))" => "?a"),
-        rewrite!("gt-self"; "(> ?a ?a)" => "(B false)"),
-        rewrite!("ge-self"; "(>= ?a ?a)" => "(B true)"),
-        rewrite!("lt-self"; "(< ?a ?a)" => "(B false)"),
-        rewrite!("le-self"; "(<= ?a ?a)" => "(B true)"),
-        rewrite!("eq-self"; "(eq ?a ?a)" => "(B true)"),
-        rewrite!("and-true"; "(and ?a (B true))" => "?a"),
-        rewrite!("and-false"; "(and ?a (B false))" => "(B false)"),
-        rewrite!("or-true"; "(or ?a (B true))" => "(B true)"),
-        rewrite!("or-false"; "(or ?a (B false))" => "?a"),
-        rewrite!("not-true"; "(not (B true))" => "(B false)"),
-        rewrite!("not-false"; "(not (B false))" => "(B true)"),
+        rewrite!("add-zero-r"; "(+ ?a 0)" => "?a"),
+        rewrite!("add-zero-l"; "(+ 0 ?a)" => "?a"),
+        rewrite!("mul-zero"; "(* ?a 0)" => "0"),
+        rewrite!("mul-one"; "(* ?a 1)" => "?a"),
+        rewrite!("sub-zero"; "(- ?a 0)" => "?a"),
+        rewrite!("gt-self"; "(> ?a ?a)" => "false"),
+        rewrite!("ge-self"; "(>= ?a ?a)" => "true"),
+        rewrite!("lt-self"; "(< ?a ?a)" => "false"),
+        rewrite!("le-self"; "(<= ?a ?a)" => "true"),
+        rewrite!("eq-self"; "(eq ?a ?a)" => "true"),
+        rewrite!("and-true"; "(and ?a true)" => "?a"),
+        rewrite!("and-false"; "(and ?a false)" => "false"),
+        rewrite!("or-true"; "(or ?a true)" => "true"),
+        rewrite!("or-false"; "(or ?a false)" => "?a"),
+        rewrite!("not-true"; "(not true)" => "false"),
+        rewrite!("not-false"; "(not false)" => "true"),
     ]
 }
 
@@ -122,9 +144,10 @@ pub fn simplify(term: &RcTerm) -> RcTerm {
         Some(expr) => {
             let runner = Runner::<MExpr, ()>::default().with_expr(&expr).run(&rules());
             let root = runner.roots[0];
-            let extractor = Extractor::new(runner.egraph, AstSize);
-            let (_cost, best) = extractor.extract(root);
-            egg_to_term(&best, root)
+            let extractor = Extractor::new(&runner.egraph, AstSize);
+            let (_cost, best) = extractor.find_best(root);
+            let best_root = Id::from(best.as_ref().len() - 1);
+            egg_to_term(&best, best_root)
         }
         None => simplify_rec(term),
     }
@@ -165,5 +188,17 @@ mod tests {
         );
         let s = simplify(&t);
         assert_eq!(s, Term::const_(Prim::BTrue));
+    }
+
+    #[test]
+    fn simplifies_nested_arithmetic() {
+        // (x + 0) * 1  ->  x
+        let inner = Term::app(
+            Term::app(Term::const_(Prim::Add), Term::var(0)),
+            Term::nat(0),
+        );
+        let t = Term::app(Term::app(Term::const_(Prim::Mul), inner), Term::nat(1));
+        let s = simplify(&t);
+        assert_eq!(s, Term::var(0));
     }
 }

@@ -180,6 +180,10 @@ fn const_gen_inner(exp: &Exp, bound: &HashSet<String>, counter: &mut usize, out:
                 description: format!("generalize constant `{exp}` as variable `{name}`"),
             });
         }
+        Bin(_, l, r) => {
+            const_gen_inner(l, bound, counter, out);
+            const_gen_inner(r, bound, counter, out);
+        }
         Forall(x, t, b) | Fun(x, t, b) => {
             let mut nb = bound.clone();
             nb.insert(x.clone());
@@ -229,6 +233,10 @@ fn remove_hyp_inner(exp: &Exp, out: &mut Vec<Mutant>) {
             remove_hyp_inner(a, out);
         }
         Not(e) => remove_hyp_inner(e, out),
+        Bin(_, a, b) => {
+            remove_hyp_inner(a, out);
+            remove_hyp_inner(b, out);
+        }
         And(a, b) | Or(a, b) => {
             remove_hyp_inner(a, out);
             remove_hyp_inner(b, out);
@@ -293,8 +301,10 @@ fn has_top_hyp(exp: &Exp, v: &str) -> bool {
 fn contains_var(exp: &Exp, v: &str) -> bool {
     match exp {
         Var(x) => x == v,
-        Forall(x, t, b) | Fun(x, t, b) => contains_var(t, v) || (x != v && contains_var(b, v)),
-        Arrow(a, b) | App(a, b) | And(a, b) | Or(a, b) => contains_var(a, v) || contains_var(b, v),
+        Forall(x, t, b) | Fun(x, t, b) => contains_var(t, v) || contains_var(b, v),
+        Arrow(a, b) | App(a, b) | Bin(_, a, b) | And(a, b) | Or(a, b) => {
+            contains_var(a, v) || contains_var(b, v)
+        }
         Not(e) => contains_var(e, v),
         _ => false,
     }
@@ -307,7 +317,7 @@ mod tests {
 
     #[test]
     fn swaps_are_generated() {
-        let e = parse_expr("forall n : nat, n > 0 -> n * n > n").unwrap();
+        let e = parse_expr("forall n : nat, n > 3 -> n * n > n").unwrap();
         let ms = mutate(&e);
         assert!(ms.iter().any(|m| matches!(m.rule, MutationRule::OperatorSwap)));
         assert!(ms.iter().any(|m| matches!(m.rule, MutationRule::HypothesisRemove)));

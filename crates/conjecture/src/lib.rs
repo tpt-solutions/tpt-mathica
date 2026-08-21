@@ -1,6 +1,189 @@
-//! Conjecture engine (spec §7.7, §12): mutation rules (operator swaps, constant
-//! generalization, hypothesis add/remove) wired through the prove/disprove loop.
+//! Conjecture engine (spec §7.7, §12, §13): mutation rules wired through the
+//! counterexample / automation prove-disprove loop.
 //!
-//! Stub for Phase 0 scaffold. Real implementation lands in Phase 4.
+//! A seed conjecture is strengthened into a battery of single-edit *mutants* (see
+//! [`mutate`]) and each is classified by the same machinery the rest of the lab
+//! uses:
+//!
+//! - the trusted, *sound* structural prover ([`automation::prove`]) certifies
+//!   provable statements;
+//! - the bounded counterexample engine ([`counterexample::search`]) falsifies
+//!   false ones;
+//! - everything else is reported `Unknown`.
+//!
+//! The result is a [`Report`] that the CLI renders to show which mutants survive
+//! (provable), which are refuted (with their counterexamples), and which the lab
+//! cannot decide within the search bound.
 
-pub fn placeholder() {}
+pub mod mutate;
+
+use parser::ast::Exp;
+
+pub use mutate::{mutate, Mutant, MutationRule};
+
+use automation::prove as automation_prove;
+use counterexample::search as cex_search;
+use counterexample::{DomValue, SearchOutcome};
+use elaborator::elaborate;
+use kernel::term::RcTerm;
+
+/// Verdict for a single candidate (mutant) conjecture.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Verdict {
+    /// Certified provable by the trusted structural prover.
+    Proved,
+    /// Falsified: a concrete counterexample was found within the search bound.
+    Disproved(Vec<DomValue>),
+    /// Neither proven nor falsified within the available automation.
+    Unknown,
+}
+
+impl Verdict {
+    pub fn is_proved(&self) -> bool {
+        matches!(self, Verdict::Proved)
+    }
+    pub fn is_disproved(&self) -> bool {
+        matches!(self, Verdict::Disproved(_))
+    }
+}
+
+/// A mutant together with its classification.
+#[derive(Debug, Clone)]
+pub struct Candidate {
+    /// The mutated surface expression.
+    pub expr: Exp,
+    /// Which rule produced it.
+    pub rule: MutationRule,
+    /// Human-readable explanation of the edit.
+    pub description: String,
+    /// How the lab classified this candidate.
+    pub verdict: Verdict,
+}
+
+/// The outcome of running the conjecture engine over a seed.
+#[derive(Debug, Clone)]
+pub struct Report {
+    /// The original seed conjecture.
+    pub seed: Exp,
+    /// Every candidate, including the original (rule `Original`).
+    pub candidates: Vec<Candidate>,
+}
+
+impl Report {
+    /// Candidates certified provable.
+    pub fn proved(&self) -> impl Iterator<Item = &Candidate> {
+        self.candidates.iter().filter(|c| c.verdict.is_proved())
+    }
+    /// Candidates falsified by a counterexample.
+    pub fn disproved(&self) -> impl Iterator<Item = &Candidate> {
+        self.candidates.iter().filter(|c| c.verdict.is_disproved())
+    }
+    /// Candidates the lab could not decide.
+    pub fn unknown(&self) -> impl Iterator<Item = &Candidate> {
+        self.candidates
+            .iter()
+            .filter(|c| matches!(c.verdict, Verdict::Unknown))
+    }
+}
+
+/// Run the conjecture engine over `seed`: generate the original and all single-edit
+/// mutants, then classify each through the prove/disprove loop with the given
+/// `Nat`/`Bool` search `bound`.
+pub fn run(seed: &Exp, bound: u64) -> Report {
+    let mut candidates = Vec::new();
+    let original = Mutant {
+        expr: seed.clone(),
+        rule: MutationRule::Original,
+        description: "original seed conjecture".to_string(),
+    };
+    candidates.push(classify(&original, bound));
+    for m in mutate(seed) {
+        candidates.push(classify(&m, bound));
+    }
+    Report {
+        seed: seed.clone(),
+        candidates,
+    }
+}
+
+/// Classify one mutant: try the sound prover first, then the counterexample
+/// engine, otherwise report `Unknown`.
+fn classify(m: &Mutant, bound: u64) -> Candidate {
+    let term: RcTerm = match elaborate(&m.expr) {
+        Ok(t) => t,
+        Err(_) => {
+            return Candidate {
+                expr: m.expr.clone(),
+                rule: m.rule,
+                description: m.description.clone(),
+                verdict: Verdict::Unknown,
+            };
+        }
+    };
+
+    if automation_prove(&term).is_proved() {
+        return Candidate {
+            expr: m.expr.clone(),
+            rule: m.rule,
+            description: m.description.clone(),
+            verdict: Verdict::Proved,
+        };
+    }
+
+    match cex_search(&term, bound) {
+        SearchOutcome::Counterexample(vals) => Candidate {
+            expr: m.expr.clone(),
+            rule: m.rule,
+            description: m.description.clone(),
+            verdict: Verdict::Disproved(vals),
+        },
+        SearchOutcome::Unsupported => Candidate {
+            expr: m.expr.clone(),
+            rule: m.rule,
+            description: m.description.clone(),
+            verdict: Verdict::Unknown,
+        },
+        SearchOutcome::Exhausted => {
+            // No counterexample up to `bound` and not proven: genuinely unknown
+            // to the current automation (bounded search cannot prove a universal).
+            Candidate {
+                expr: m.expr.clone(),
+                rule: m.rule,
+                description: m.description.clone(),
+                verdict: Verdict::Unknown,
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use parser::parse_expr;
+
+    #[test]
+    fn classifies_seed_with_counterexample() {
+        // Original is false; engine should surface at least the disproved
+        // original and leave the rest unknown/provable.
+        let seed = parse_expr("forall n : nat, n > 0 -> n * n > n").unwrap();
+        let report = run(&seed, 50);
+        let orig = report
+            .candidates
+            .iter()
+            .find(|c| c.rule == MutationRule::Original)
+            .expect("original present");
+        assert!(orig.verdict.is_disproved(), "seed should be disproved: {orig:?}");
+    }
+
+    #[test]
+    fn true_seed_is_proved() {
+        let seed = parse_expr("forall n : nat, n >= n").unwrap();
+        let report = run(&seed, 50);
+        let orig = report
+            .candidates
+            .iter()
+            .find(|c| c.rule == MutationRule::Original)
+            .expect("original present");
+        assert!(orig.verdict.is_proved(), "seed should be proved: {orig:?}");
+    }
+}

@@ -8,6 +8,7 @@ use kernel::{infer, Context};
 use parser::ast::{Decl, Exp};
 use parser::{parse_decls, parse_expr};
 use challenge::{parse_challenge, run as run_challenge};
+use conjecture::{run as run_conjecture, Verdict};
 
 const DEFAULT_BOUND: u64 = 100;
 
@@ -19,6 +20,7 @@ fn main() {
     }
     match args[0].as_str() {
         "conjecture" => cmd_conjecture(&args[1..]),
+        "mutate" => cmd_mutate(&args[1..]),
         "check" => cmd_check(&args[1..]),
         "challenge" => cmd_challenge(&args[1..]),
         "--help" | "-h" => print_help(),
@@ -35,6 +37,7 @@ fn print_help() {
     println!();
     println!("USAGE:");
     println!("  tpt-mathica conjecture <expr> [--random [N]]   search for a counterexample");
+    println!("  tpt-mathica mutate <expr> [--bound N]          generate & classify mutants (spec §7.7, §12)");
     println!("  tpt-mathica check <file>                     type-check declarations");
     println!("  tpt-mathica challenge <file> [--bound N]      challenge a claim against assumptions (spec §8)");
     println!();
@@ -219,6 +222,67 @@ fn cmd_check(args: &[String]) {
     if !ok {
         exit(1);
     }
+}
+
+fn cmd_mutate(args: &[String]) {
+    let mut bound: u64 = DEFAULT_BOUND;
+    let mut expr_parts = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--bound" => {
+                if let Some(next) = args.get(i + 1).and_then(|s| s.parse::<u64>().ok()) {
+                    bound = next;
+                }
+                i += 2;
+            }
+            other => {
+                expr_parts.push(other.to_string());
+                i += 1;
+            }
+        }
+    }
+    let input = expr_parts.join(" ");
+    let exp = match parse_expr(&input) {
+        Ok(e) => e,
+        Err(err) => {
+            eprintln!("parse error: {err}");
+            exit(1);
+        }
+    };
+    let exp = ensure_forall(exp);
+
+    println!("Generating and classifying mutants (bound = {bound})...");
+    let report = run_conjecture(&exp, bound);
+
+    let mut proved = 0;
+    let mut disproved = 0;
+    let mut unknown = 0;
+    for c in &report.candidates {
+        match &c.verdict {
+            Verdict::Proved => proved += 1,
+            Verdict::Disproved(vals) => {
+                disproved += 1;
+                let v = vals.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(", ");
+                println!("  [DISPROVED] ({}) {}  <- counterexample: {v}", c.rule.name(), c.expr);
+            }
+            Verdict::Unknown => unknown += 1,
+        }
+    }
+    // Show the proved mutants compactly (they are the "surviving" repairs).
+    println!();
+    println!("Provable mutants ({}):", proved);
+    for c in report.proved() {
+        println!("  [PROVED] ({}) {}", c.rule.name(), c.expr);
+    }
+    println!();
+    println!(
+        "Summary: {} candidates | {} proved | {} disproved | {} unknown",
+        report.candidates.len(),
+        proved,
+        disproved,
+        unknown
+    );
 }
 
 fn cmd_challenge(args: &[String]) {

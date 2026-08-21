@@ -64,10 +64,23 @@ name = "automation"
 version = "0.1.0"
 dependencies = [
  "egg",
+ "elaborator",
  "kernel",
  "parser",
  "tactics",
  "thiserror",
+]
+
+[[package]]
+name = "benchmarks"
+version = "0.1.0"
+dependencies = [
+ "automation",
+ "challenge",
+ "counterexample",
+ "elaborator",
+ "kernel",
+ "parser",
 ]
 
 [[package]]
@@ -169,6 +182,7 @@ version = "0.1.0"
 dependencies = [
  "automation",
  "counterexample",
+ "elaborator",
  "kernel",
  "parser",
  "thiserror",

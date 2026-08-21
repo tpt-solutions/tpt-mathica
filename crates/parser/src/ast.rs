@@ -1,6 +1,6 @@
 //! Surface syntax AST for TPT Mathica declarations and expressions.
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BinOp {
     Add,
     Sub,

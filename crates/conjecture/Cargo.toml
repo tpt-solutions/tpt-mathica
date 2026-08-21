@@ -9,4 +9,5 @@ kernel.workspace = true
 parser.workspace = true
 counterexample.workspace = true
 automation.workspace = true
+elaborator.workspace = true
 thiserror.workspace = true

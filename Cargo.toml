@@ -13,6 +13,7 @@ members = [
   "crates/lsp",
   "crates/cli",
   "crates/lean_interop",
+  "crates/benchmarks",
 ]
 
 [workspace.package]

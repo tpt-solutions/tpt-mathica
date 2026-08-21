@@ -18,6 +18,11 @@ impl Context {
     }
 
     pub fn push(&mut self, ty: RcTerm) -> usize {
+        // The new binder becomes the innermost, so every *existing* entry is now one
+        // binder further out and its free variables must be lifted by one. The new
+        // type `ty` is written in the current (pre-push) context, so it too must be
+        // lifted by one to keep pointing at the same binders from inside the new
+        // binder's scope.
         for t in &mut self.types {
             *t = shift(&*t, 1, 0);
         }

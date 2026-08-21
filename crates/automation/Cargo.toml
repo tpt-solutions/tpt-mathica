@@ -7,6 +7,7 @@ license.workspace = true
 [dependencies]
 kernel.workspace = true
 parser.workspace = true
+elaborator.workspace = true
 tactics.workspace = true
 thiserror.workspace = true
 egg.workspace = true
