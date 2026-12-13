@@ -245,7 +245,7 @@ fn subst_vars(exp: &Exp, assign: &HashMap<String, u64>) -> Exp {
         Exp::Arrow(a, b) => Exp::Arrow(Box::new(subst_vars(a, assign)), Box::new(subst_vars(b, assign))),
         Exp::App(a, b) => Exp::App(Box::new(subst_vars(a, assign)), Box::new(subst_vars(b, assign))),
         Exp::Bin(op, a, b) => Exp::Bin(
-            op.clone(),
+            *op,
             Box::new(subst_vars(a, assign)),
             Box::new(subst_vars(b, assign)),
         ),

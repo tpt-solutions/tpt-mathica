@@ -256,7 +256,7 @@ impl Db {
         let mut stmt = self
             .conn
             .prepare("SELECT id, kind, name, statement, body, source FROM objects ORDER BY id")?;
-        let rows = stmt.query_map([], |row| row_to_object(row))?;
+        let rows = stmt.query_map([], row_to_object)?;
         let mut out = Vec::new();
         for r in rows {
             out.push(r?);

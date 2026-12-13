@@ -54,7 +54,7 @@ pub fn analyze(src: &str) -> Analysis {
                 let range = decl_range_for(src, kind, &name).unwrap_or_else(|| full_range(src));
                 if let Err(msg) = &results[i].1 {
                     diagnostics.push(Diag {
-                        range: range.clone(),
+                        range,
                         severity: Severity::Error,
                         message: msg.clone(),
                         source: "kernel",

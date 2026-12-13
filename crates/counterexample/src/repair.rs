@@ -25,7 +25,7 @@ pub fn hypothesis_of(exp: &Exp) -> Option<Hyp> {
 fn comparison_var_num(e: &Exp) -> Option<(String, BinOp, u64)> {
     if let Bin(op, l, r) = e {
         if let (Var(v), Num(k)) = (l.as_ref(), r.as_ref()) {
-            return Some((v.clone(), op.clone(), *k));
+            return Some((v.clone(), *op, *k));
         }
     }
     None
@@ -52,7 +52,7 @@ fn build_repairs(h: &Hyp) -> Vec<Exp> {
         if no == *op && nk == *k {
             continue;
         }
-        if !seen.insert((no.clone(), nk)) {
+        if !seen.insert((no, nk)) {
             continue;
         }
         let cmp = Bin(no, Box::new(Var(v.clone())), Box::new(Num(nk)));

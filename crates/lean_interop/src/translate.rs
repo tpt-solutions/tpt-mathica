@@ -217,7 +217,7 @@ impl Parser {
                 _ => return Err(LeanTranslateError::Expected("binder name")),
             };
             self.expect(&Tok::Colon)?;
-            let ty = self.parse_eqn()?;
+            let _ty = self.parse_eqn()?;
             self.expect(&Tok::RParen)?;
             name
         } else {

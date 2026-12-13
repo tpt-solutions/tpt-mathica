@@ -57,7 +57,7 @@ pub fn repair(src: &str, prev_src: Option<&str>) -> Vec<RepairSuggestion> {
         if let Ok(t) = elaborator::elaborate_with(&globals, ty) {
             if automation::prove(&t).is_proved() {
                 suggestion = Some(RepairSuggestion {
-                    name: name.clone(), range: range.clone(),
+                    name: name.clone(), range,
                     message: format!("Proof of `{}` is broken, but the statement is automatically provable; replace the proof body with an automation-generated term.", name),
                     fix: None, caused_by: caused.clone(),
                 });
@@ -66,14 +66,14 @@ pub fn repair(src: &str, prev_src: Option<&str>) -> Vec<RepairSuggestion> {
                 let fix = repairs.first().map(|e| format!("conjecture {} : {}", name, e));
                 let ndisp = n.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(", ");
                 suggestion = Some(RepairSuggestion {
-                    name: name.clone(), range: range.clone(),
+                    name: name.clone(), range,
                     message: format!("Statement of `{}` is now FALSE (counterexample n = {}). It should be a conjecture, not a theorem. Suggested repair: {}", name, ndisp, repairs.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("; ")),
                     fix, caused_by: caused.clone(),
                 });
             }
         }
         let suggestion = suggestion.unwrap_or_else(|| RepairSuggestion {
-            name: name.clone(), range: range.clone(),
+            name: name.clone(), range,
             message: format!("Proof of `{}` is broken: {}. Review the definitions it depends on: {}", name, msg, deps.join(", ")),
             fix: None, caused_by: caused.clone(),
         });

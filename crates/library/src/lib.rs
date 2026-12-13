@@ -7,10 +7,8 @@
 
 use std::rc::Rc;
 
-use kernel::context::Context;
 use kernel::level::Level;
 use kernel::term::{Prim, RcTerm, Term};
-use kernel::{check, infer};
 
 // ---------------------------------------------------------------------------
 // Named-binder term builder (handles de Bruijn indices)
@@ -19,6 +17,12 @@ use kernel::{check, infer};
 /// manually managing de Bruijn indices.
 pub struct Binder {
     names: Vec<String>,
+}
+
+impl Default for Binder {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Binder {
@@ -351,6 +355,8 @@ pub fn ring_type() -> RcTerm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kernel::{check, infer};
+    use kernel::context::Context;
 
     #[test]
     fn list_append_nil() {

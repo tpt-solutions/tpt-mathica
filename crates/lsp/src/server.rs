@@ -63,7 +63,7 @@ impl LanguageServer for Backend {
                 }
                 return Ok(Some(Hover {
                     contents: HoverContents::Markup(MarkupContent { kind: MarkupKind::Markdown, value }),
-                    range: Some(d.range.clone()),
+                    range: Some(d.range),
                 }));
             }
         }
@@ -79,7 +79,7 @@ impl LanguageServer for Backend {
         for s in suggestions {
             if let Some(fix) = s.fix {
                 let edit = WorkspaceEdit {
-                    changes: Some(HashMap::from([(uri.clone(), vec![TextEdit { range: s.range.clone(), new_text: fix }])])),
+                    changes: Some(HashMap::from([(uri.clone(), vec![TextEdit { range: s.range, new_text: fix }])])),
                     ..Default::default()
                 };
                 actions.push(CodeActionOrCommand::CodeAction(CodeAction {
@@ -110,7 +110,7 @@ impl Backend {
 
 fn diagnostic(d: &Diag) -> Diagnostic {
     Diagnostic {
-        range: d.range.clone(),
+        range: d.range,
         severity: Some(match d.severity {
             Severity::Error => DiagnosticSeverity::ERROR,
             Severity::Warning => DiagnosticSeverity::WARNING,

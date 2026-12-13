@@ -303,7 +303,7 @@ fn has_top_hyp(exp: &Exp, v: &str) -> bool {
 fn contains_var(exp: &Exp, v: &str) -> bool {
     match exp {
         Var(x) => x == v,
-        Forall(x, t, b) | Fun(x, t, b) => contains_var(t, v) || contains_var(b, v),
+        Forall(_x, t, b) | Fun(_x, t, b) => contains_var(t, v) || contains_var(b, v),
         Arrow(a, b) | App(a, b) | Bin(_, a, b) | And(a, b) | Or(a, b) => {
             contains_var(a, v) || contains_var(b, v)
         }

@@ -914,10 +914,10 @@ mod tests {
                         Named::or(a.clone(), b.clone()),
                         Named::pi(
                             "f",
-                            Named::pi("__a".into(), a.clone(), c.clone()),
+                            Named::pi("__a", a.clone(), c.clone()),
                             Named::pi(
                                 "g",
-                                Named::pi("__b".into(), b.clone(), c.clone()),
+                                Named::pi("__b", b.clone(), c.clone()),
                                 c.clone(),
                             ),
                         ),
@@ -956,7 +956,7 @@ mod tests {
                 prop(),
                 Named::pi(
                     "f",
-                    Named::pi("__a".into(), Named::var("A"), Named::var("B")),
+                    Named::pi("__a", Named::var("A"), Named::var("B")),
                     Named::pi("a", Named::var("A"), Named::var("B")),
                 ),
             ),
