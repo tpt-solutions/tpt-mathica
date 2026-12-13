@@ -569,6 +569,82 @@ impl Rng {
     }
 }
 
+/// Lines that explain why a claim fails at input `a`. For each rule target it
+/// shows every rule's guard at this input, and which one applies (the first
+/// whose guard holds). For a comparison it shows both sides as well.
+///
+/// Lines are plain text for the caller to indent. Evaluation errors are reported
+/// in the text, not raised.
+pub fn explain_failure(a: &Assignment, rules: &[RuleSpec], body: &Exp, width: u32) -> Vec<String> {
+    let base = env_of(a);
+    let mut out = Vec::new();
+
+    let mut targets: Vec<&str> = Vec::new();
+    for r in rules {
+        if let Some((t, _)) = target_of(&r.effect) {
+            if !targets.contains(&t) {
+                targets.push(t);
+            }
+        }
+    }
+    for t in &targets {
+        let mut applied = false;
+        for r in rules {
+            let Some((target, rhs)) = target_of(&r.effect) else { continue };
+            if target != *t {
+                continue;
+            }
+            let guard = match eval(&r.guard, &base, width) {
+                Ok(Val::Bool(b)) => b,
+                Ok(Val::Nat(_)) => {
+                    out.push(format!("rule `{}`: guard is not a proposition", r.name));
+                    continue;
+                }
+                Err(e) => {
+                    out.push(format!("rule `{}`: guard could not be evaluated ({e})", r.name));
+                    continue;
+                }
+            };
+            let verdict = if !guard {
+                "does not apply".to_string()
+            } else if applied {
+                "skipped: an earlier rule applies".to_string()
+            } else {
+                applied = true;
+                match eval(rhs, &base, width) {
+                    Ok(v) => format!("applies, so {t} = {v}"),
+                    Err(e) => format!("applies, but its value could not be evaluated ({e})"),
+                }
+            };
+            out.push(format!("rule `{}` (guard `{}` is {guard}): {verdict}", r.name, r.guard));
+        }
+        if !applied {
+            out.push(format!("no rule applies to `{t}`, so it is 0"));
+        }
+    }
+
+    let env = match with_targets(&base, rules, width) {
+        Ok(env) => env,
+        Err(e) => {
+            out.push(format!("targets could not be evaluated ({e})"));
+            return out;
+        }
+    };
+    let show = |r: &Result<Val, EvalError>| match r {
+        Ok(v) => v.to_string(),
+        Err(e) => format!("error ({e})"),
+    };
+    if let Exp::Bin(op, l, r) = body {
+        if matches!(op, BinOp::Eq | BinOp::Gt | BinOp::Ge | BinOp::Lt | BinOp::Le) {
+            let lv = eval(l, &env, width);
+            let rv = eval(r, &env, width);
+            out.push(format!("`{l}` is {}, `{r}` is {}", show(&lv), show(&rv)));
+        }
+    }
+    out.push(format!("claim `{body}` is {}", show(&eval(body, &env, width))));
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

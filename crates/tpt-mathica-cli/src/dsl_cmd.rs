@@ -189,6 +189,9 @@ pub fn cmd_stress(args: &[String]) {
                 failed = true;
                 println!("  [FAILS]  {} at {} ({})", r.name, render(minimal), Provenance::NativeEvaluation);
                 println!("      first found: {}", render(witness));
+                for line in tpt_mathica_counterexample::stress::explain_failure(minimal, &spec.rules, &p.claim, opts.width) {
+                    println!("      why: {line}");
+                }
             }
             Verdict::Inconclusive(m) => println!("  [UNKNOWN] {}: {m}", r.name),
         }

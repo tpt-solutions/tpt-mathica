@@ -82,6 +82,10 @@ properties:
   [HOLDS]  discount_bounded (checked on 300 inputs, not a proof)
   [FAILS]  no_overcharge at qty = 0, price = 501 (native evaluation, untrusted until the kernel confirms it)
       first found: qty = 0, price = 70368744177664
+      why: rule `bulk` (guard `(qty >= 10)` is false): does not apply
+      why: rule `vip` (guard `(price > 500)` is true): applies, so discount = 25
+      why: `discount` is 25, `(price * qty)` is 0
+      why: claim `(discount <= (price * qty))` is false
       edge case: overflows 64-bit arithmetic at qty = 4398046511103, price = 4194305
 ```
 
