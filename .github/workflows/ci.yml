@@ -19,6 +19,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # External provers (E, Vampire, Z3, cvc5) are not installed on runners.
       # Tests that need them print a skip message and pass.
+      # The golden bridge test runs the discount_* example binaries, which
+      # `cargo test` does not build into target/<profile>/examples on a clean runner.
+      - name: Build CLI examples
+        run: cargo build -p tpt-mathica-cli --examples
       - name: Test workspace
         run: cargo test --workspace --no-fail-fast
 
