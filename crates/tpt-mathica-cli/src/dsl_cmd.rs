@@ -2,12 +2,12 @@
 
 use std::collections::HashMap;
 
-use tpt_mathica_kernel::Provenance;
 use std::process::exit;
 use std::time::Duration;
 
 use tpt_mathica_bridge::{differential, parse_defs, BridgeOpts, BridgeVerdict, CommandExec};
-use tpt_mathica_counterexample::stress::{analyze_rules, render, stress_claim, RuleFinding, StressOpts, Verdict};
+use tpt_mathica_counterexample::stress::StressOpts;
+use tpt_mathica_dsl::report::stress_text;
 use tpt_mathica_dsl::{dialect, dialect_for_extension, Spec};
 
 /// Positional arguments and `--flag value` pairs.
@@ -139,72 +139,17 @@ pub fn cmd_stress(args: &[String]) {
     let spec = load_spec(path, a.flags.get("domain"));
     let opts = stress_opts(&a);
 
-    if spec.solve {
-        match tpt_mathica_dsl::logic::solve(&spec) {
-            Ok(sols) if sols.is_empty() => println!("no solution: the statements are inconsistent"),
-            Ok(sols) => {
-                println!("{} solution(s):", sols.len());
-                for s in &sols {
-                    let words: Vec<String> = s
-                        .iter()
-                        .map(|(n, v)| {
-                            let role = if *v == tpt_mathica_counterexample::Val::Bool(true) { "knight" } else { "knave" };
-                            format!("{n} is a {role}")
-                        })
-                        .collect();
-                    println!("  {}", words.join(", "));
-                }
-            }
-            Err(e) => {
-                eprintln!("{path}: {e}");
+    match stress_text(&spec, &opts) {
+        Ok(report) => {
+            print!("{}", report.text);
+            if report.failed {
                 exit(1);
             }
         }
-        return;
-    }
-
-    let mut failed = false;
-    if !spec.rules.is_empty() {
-        println!("rules:");
-        match analyze_rules(&spec.vars, &spec.rules, &opts) {
-            Ok(findings) if findings.is_empty() => println!("  no conflicts, gaps, or dead rules"),
-            Ok(findings) => {
-                for f in &findings {
-                    println!("  {}", describe_finding(f));
-                }
-            }
-            Err(e) => {
-                eprintln!("{path}: {e}");
-                exit(1);
-            }
+        Err(e) => {
+            eprintln!("{path}: {e}");
+            exit(1);
         }
-    }
-
-    println!("properties:");
-    for p in &spec.properties {
-        let r = stress_claim(&p.name, &spec.vars, &spec.rules, &p.claim, &opts);
-        match &r.verdict {
-            Verdict::Holds => println!("  [HOLDS]  {} ({})", r.name, Provenance::SampledInputs { count: r.cases_run as u64 }),
-            Verdict::Fails { witness, minimal } => {
-                failed = true;
-                println!("  [FAILS]  {} at {} ({})", r.name, render(minimal), Provenance::NativeEvaluation);
-                println!("      first found: {}", render(witness));
-                for line in tpt_mathica_counterexample::stress::explain_failure(minimal, &spec.rules, &p.claim, opts.width) {
-                    println!("      why: {line}");
-                }
-            }
-            Verdict::Inconclusive(m) => println!("  [UNKNOWN] {}: {m}", r.name),
-        }
-        if let Some(o) = &r.overflow {
-            println!(
-                "      edge case: overflows {}-bit arithmetic at {}",
-                opts.width,
-                render(o)
-            );
-        }
-    }
-    if failed {
-        exit(1);
     }
 }
 
@@ -214,25 +159,6 @@ fn ty_name(t: tpt_mathica_counterexample::stress::VarTy) -> &'static str {
         VarTy::Nat => "nat",
         VarTy::Bool => "bool",
         VarTy::Fin(_) => "fin",
-    }
-}
-
-fn describe_finding(f: &RuleFinding) -> String {
-    match f {
-        RuleFinding::Conflict { rules, target, witness } => format!(
-            "conflict: rules `{}` and `{}` disagree on `{target}` at {}",
-            rules.0,
-            rules.1,
-            render(witness)
-        ),
-        RuleFinding::Gap { target, witness } => format!(
-            "gap: no rule sets `{target}` at {} (it defaults to 0)",
-            render(witness)
-        ),
-        RuleFinding::Dead { rule } => {
-            format!("dead rule: `{rule}` never applies within the search budget")
-        }
-        RuleFinding::Unanalysed { rule, reason } => format!("not analysed: `{rule}`: {reason}"),
     }
 }
 

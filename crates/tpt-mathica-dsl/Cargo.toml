@@ -12,4 +12,5 @@ categories = ["parser-implementations", "science::math"]
 [dependencies]
 tpt-mathica-parser.workspace = true
 tpt-mathica-counterexample.workspace = true
+tpt-mathica-kernel.workspace = true
 thiserror.workspace = true

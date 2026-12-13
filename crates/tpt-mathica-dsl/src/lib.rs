@@ -19,6 +19,7 @@
 pub mod crypto;
 pub mod econ;
 pub mod logic;
+pub mod report;
 
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
