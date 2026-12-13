@@ -9,14 +9,15 @@ use std::process::exit;
 
 use tpt_mathica_elaborator::check_program;
 use tpt_mathica_lean_interop::{
-    try_surface, ImportedLemma, LeanLemmaSet, Library, VerificationStatus,
+    try_surface, ImportedLemma, LeanLemma, LeanLemmaSet, Library, VerificationStatus,
 };
 
-const USAGE: &str = "usage: tpt-mathica lean import <lemmas.json> [--library PATH]";
+const USAGE: &str = "usage: tpt-mathica lean import <lemmas.json> [--library PATH]\n       tpt-mathica lean export [--library PATH] [--out FILE]";
 
 pub fn cmd_lean(args: &[String]) {
     match args.first().map(String::as_str) {
         Some("import") => cmd_import(&args[1..]),
+        Some("export") => cmd_export(&args[1..]),
         _ => {
             eprintln!("{USAGE}");
             exit(2);
@@ -122,4 +123,64 @@ fn cmd_import(args: &[String]) {
         set.lemmas.len()
     );
     println!("No Lean proof is accepted: every lemma is unverified until the kernel replays a proof.");
+}
+
+/// `tpt-mathica lean export`: write the local library back out in the Lean
+/// lemma format that `lean import` reads, so the two commands round-trip.
+/// Only the Lean statements are exported. Kernel status is local and is not
+/// part of the interchange format.
+fn cmd_export(args: &[String]) {
+    let mut library = "tpt-library.json".to_string();
+    let mut out: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        let flag = args[i].as_str();
+        if !matches!(flag, "--library" | "--out") {
+            eprintln!("unknown option: {flag}");
+            eprintln!("{USAGE}");
+            exit(2);
+        }
+        let Some(value) = args.get(i + 1) else {
+            eprintln!("{flag} needs a value");
+            exit(2);
+        };
+        if flag == "--library" {
+            library = value.clone();
+        } else {
+            out = Some(value.clone());
+        }
+        i += 2;
+    }
+
+    let lib = Library::load(Path::new(&library)).unwrap_or_else(|e| {
+        eprintln!("cannot read library {library}: {e}");
+        exit(1);
+    });
+    let lemmas = lib
+        .lemmas
+        .iter()
+        .map(|l| LeanLemma {
+            name: l.name.clone(),
+            statement: l.lean_statement.clone(),
+            kind: l.kind.clone(),
+            source_file: l.source_file.clone(),
+            lean_version: None,
+        })
+        .collect::<Vec<_>>();
+    let count = lemmas.len();
+    let json = LeanLemmaSet::new(lemmas).to_json().unwrap_or_else(|e| {
+        eprintln!("cannot serialise the library: {e}");
+        exit(1);
+    });
+
+    match out {
+        Some(path) => {
+            std::fs::write(&path, format!("{json}\n")).unwrap_or_else(|e| {
+                eprintln!("cannot write {path}: {e}");
+                exit(1);
+            });
+            println!("Exported {count} lemma(s) from {library} to {path}.");
+        }
+        None => println!("{json}"),
+    }
 }

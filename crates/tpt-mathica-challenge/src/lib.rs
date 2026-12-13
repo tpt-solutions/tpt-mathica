@@ -24,6 +24,7 @@ use tpt_mathica_parser::parse_expr;
 
 use tpt_mathica_elaborator::elaborate;
 use tpt_mathica_kernel::normalize::{denote, normalize};
+use tpt_mathica_kernel::Provenance;
 
 /// Domain of a challenge variable.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -121,6 +122,10 @@ impl fmt::Display for Report {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(f, "=== Challenge Result ===")?;
         writeln!(f, "VERDICT: {}", self.verdict)?;
+        // The same provenance wording the other commands use (see `Provenance`).
+        if let Verdict::Proved { bound, .. } = self.verdict {
+            writeln!(f, "PROVENANCE: {}", Provenance::BoundedSearch { bound })?;
+        }
         writeln!(f)?;
         write!(f, "{}", self.explanation)
     }

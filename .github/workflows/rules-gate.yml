@@ -82,4 +82,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           COMMENT_FILE: ${{ runner.temp }}/rules-gate-comment.md
-        run: gh pr comment "$PR_NUMBER" --body-file "$COMMENT_FILE" --repo "$GITHUB_REPOSITORY"
+        run: |
+          set -u
+          # One comment per pull request: an earlier gate comment is updated in
+          # place, found by a hidden marker, instead of adding a new one each run.
+          marker='<!-- tpt-mathica-rules-gate -->'
+          body="$COMMENT_FILE.post"
+          { echo "$marker"; cat "$COMMENT_FILE"; } > "$body"
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
+            --jq '.[] | select(.body | contains("<!-- tpt-mathica-rules-gate -->")) | .id' | head -n 1)
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -F "body=@$body" > /dev/null
+          else
+            gh pr comment "$PR_NUMBER" --body-file "$body" --repo "$GITHUB_REPOSITORY"
+          fi

@@ -64,3 +64,20 @@ jobs:
           cache-dependency-path: editors/vscode/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  playground:
+    name: browser playground (wasm)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build the wasm module
+        run: cargo build -p tpt-mathica-playground --target wasm32-unknown-unknown --release
+      - name: Test the wasm exports from Node
+        run: node --test playground/test/

@@ -19,7 +19,7 @@ subprocess calls via SMT-LIB2 text rather than native bindings.
 ## Phase 2 — Counterexample Engine (C)
 - [x] Bounded exhaustive enumeration over `Nat` / `Bool` / small finite types (spec §7.6)
 - [x] `proptest`-based property search
-  - NOTE: numerals are unary `Succ` chains, and derived `PartialEq`/`Drop` recurse once per level, so depth ~2000 overflows a default thread stack. `.cargo/config.toml` sets `RUST_MIN_STACK` to 64 MB for spawned threads, and the CLI and benchmarks run their work on a large-stack thread. Removing the recursion (iterative `PartialEq`/`Drop` or a numeric literal node) is still open.
+  - NOTE: numerals are unary `Succ` chains. Equality, hashing, drop and typing now walk a chain in a loop, so 200 000-layer numerals work on a 16 MB stack (`crates/tpt-mathica-kernel/tests/deep_numerals.rs`). `.cargo/config.toml` still sets `RUST_MIN_STACK` to 64 MB, and the CLI and benchmarks run their work on a large-stack thread, for other deep terms. A numeric literal node is still open.
 - [x] Wire CLI to the "conjecture → counterexample → suggested repair" flow (spec §13)
 
 ## Phase 3 — Automation Orchestrator (B)
@@ -73,7 +73,7 @@ subprocess calls via SMT-LIB2 text rather than native bindings.
 
 ## Phase 11 — Benchmarks
 - [x] Kernel checking speed / incremental rechecking latency
-  - NOTE: `benchmarks` measures kernel check throughput (about 940k checks/s on `refl`), normalize throughput (about 11k/s on arithmetic), and the `[recheck]` section: whole-program recheck after one edit, 0.11ms at 10 definitions+theorems, 1.08ms at 50, 3.65ms at 100. There is no incremental cache: an edit rechecks the whole program, and latency grows faster than linearly because definitions are inlined. Caching per definition is still open. Unary numerals make normalization of large numbers slow.
+  - NOTE: `benchmarks` measures kernel check throughput (about 940k checks/s on `refl`), normalize throughput (about 11k/s on arithmetic), and the `[recheck]` section: whole-program recheck after one edit, 0.11ms at 10 definitions+theorems, 1.08ms at 50, 3.65ms at 100. `elaborator::Checker` caches each theorem's and conjecture's result, keyed by its text and by the earlier definitions it names, so an edit rechecks only the declarations it can affect. `watch` and the LSP keep one `Checker` between runs. The cached recheck is about 2x faster at 50 declarations (0.39 ms against 0.71 ms per check, and every theorem comes from the cache), not more, because definitions are still re-elaborated on every call. Caching the definitions too is open. Unary numerals make normalization of large numbers slow.
 - [x] Counterexample discovery rate on false conjectures (target: <5s for 80% of small cases, spec §17)
   - NOTE: on the 7-case battery (bound 50), 100% of false statements yield a counterexample, and no true statement does. Each case averages well under 5s.
 - [x] Proof repair success rate after definition changes
@@ -142,7 +142,6 @@ on current source, not only by reading code. Test suite not re-run for this list
   - Status: done. The LSP binary exists (Phase 13c), and the CLI `check` path now checks proof bodies through `check_program`, as the Phase 9 note says.
 - [x] Clear the clippy style warnings noted in Phase 12
   - Status: done. The workspace has no clippy warnings, and the CI clippy job now fails on any warning (`-D warnings`). The count of 45 in earlier notes was stale.
-  - Status: not done. The CI clippy job runs with `continue-on-error` until these are fixed.
 
 ### 13c. Missing or unwired features
 - [x] Ship the LSP as a binary: `tpt-mathica-lsp` exposes `run_stdio()` but has no `[[bin]]` target, so no editor can launch it. Add a `tpt-mathica-lsp` binary, then a minimal VS Code extension (syntax highlighting plus the LSP client).
@@ -150,7 +149,7 @@ on current source, not only by reading code. Test suite not re-run for this list
 - [x] Wire the database: `tpt-mathica-cli` and `tpt-mathica-lsp` depend on `tpt-mathica-database`, but nothing calls it. Persist theorems, definitions, verdicts and counterexamples. Add a `--db PATH` flag, and make `*.db` (already in `.gitignore`) the default location.
   - Status: done, with a different default. `--db PATH` takes an explicit path; there is no implicit `*.db` default. Re-runs reuse rows, and a changed declaration is an error.
 - [x] Expose Lean interop from the CLI: add a `tpt-mathica lean export|import` subcommand over `tpt-mathica-lean-interop`, and use `examples/lean_mathlib_sample.json` as its example input. Currently no command reaches that crate.
-  - Status: done as `tpt-mathica lean import`. There is no `export` subcommand yet.
+  - Status: done as `tpt-mathica lean import` and `lean export`. Export writes the library's Lean statements in the import format, and a golden test round-trips them.
 - [x] Decide the fate of orphaned crates: `tpt-mathica-library` (Phase 8) has no dependents, and `tpt-mathica-tactics` is a CLI dependency that is never imported. Either wire each into a command (e.g. `tpt-mathica prove <file>` for tactics) or remove the dependency and mark the crate as internal.
   - Status: decided. `tpt-mathica-tactics` is removed from the CLI dependencies. `tpt-mathica-library` has no dependents and no command, and is left as an internal crate.
 - [x] Drop unused CLI dependencies once 13c items above are decided, so `cargo tree` reflects what the binary uses.
@@ -158,13 +157,13 @@ on current source, not only by reading code. Test suite not re-run for this list
 - [x] Add a `watch` mode: `tpt-mathica watch <file>` reruns checks on save and prints verdict changes. Builds on the incremental-recheck numbers in Phase 11.
   - Status: done. Polls the file's modification time and prints only verdicts that changed, including declarations that were removed. Not covered by an automated test, since it runs forever.
 - [x] Add a trust-level column to every verdict: kernel-certified, proof-checked (TSTP re-verified), external oracle, bounded search, or untrusted native evaluation. Shared across `check`, `challenge`, `mutate`, `stress`, `conjecture`.
-  - Status: done as output labels. `check` says (kernel-checked), `stress` says (bounded search, not a proof) or (native evaluation, untrusted), and `conjecture` and `mutate` say how each result was obtained. A shared enum type that every engine returns is still a follow-up. The labels come from one `Provenance` type in `tpt-mathica-kernel`.
+  - Status: done as output labels. `check` says (kernel-checked), `stress` says (bounded search, not a proof) or (native evaluation, untrusted), and `conjecture` and `mutate` say how each result was obtained. The labels come from one `Provenance` type in `tpt-mathica-kernel`, used by `check`, `conjecture` and `mutate` in the CLI and by the DSL reports. `challenge` prints the same wording as a `PROVENANCE:` line when it reports `PROVED`.
 
 ### 13d. Usability
 - [x] Add a root `README.md`: what the project is, install (`cargo install --path crates/tpt-mathica-cli`), a 60-second quickstart with three commands and their real output, the status of each subcommand, and a link to `spec.txt`.
 - [x] Lead the quickstart with the bug hunt: `examples/discount.py` is an intentionally wrong implementation that `bridge` catches.
   - Status: done. Python is used when present. A Python-free pair is in `crates/tpt-mathica-cli/examples` (`discount_buggy`, `discount_fixed`), built with `cargo build -p tpt-mathica-cli --examples`.
-  - Status: not done.
+  - Status: done. The README quickstart's first step runs `bridge` on `discount_buggy` and `discount_fixed`, with output copied from the binary. The `bridge` golden tests check the same results.
 - [x] Document the two input formats: the challenge format (`variables:` / `claim:`) and the declaration format (`theorem` / `definition`). Add `docs/grammar.md` with one worked example each. Remove or correct the `.decl` extension the CLI README mentions, which nothing uses.
   - Status: done. `docs/grammar.md`. The CLI README is updated to match the commands, and the stale `.decl` mention is gone.
 - [x] Improve error messages: `fun n => body` fails with `expected Colon, found Eq`, because the grammar requires `fun n : T, body`. Report the expected form, and add line and column to declaration parse errors, as the DSL already does.
@@ -201,11 +200,11 @@ on current source, not only by reading code. Test suite not re-run for this list
 
 ### 13g. Innovative directions (exploratory, not committed)
 - [x] Browser playground: compile the pure-Rust DSL, stress and kernel crates to WASM, so people can try the tool without installing it. `CommandExec` is excluded from the WASM build.
-  - Status: built and exercised, not yet opened in a real browser. `crates/tpt-mathica-playground` is a `cdylib` with a C ABI, and the report text is shared with the CLI through `dsl::report::stress_text`. `playground/index.html` runs it, and its header gives the build and serve steps. Randomness comes from the host (`crypto.getRandomValues`), so the module has no wasm-bindgen imports. Node tests drive the exports directly. Tested: wasm32 build, native unit tests, and the page script's syntax. Not tested: the page in a browser, and a CI job for the wasm build.
+  - Status: built and exercised, not yet opened in a real browser. `crates/tpt-mathica-playground` is a `cdylib` with a C ABI, and the report text is shared with the CLI through `dsl::report::stress_text`. `playground/index.html` runs it, and its header gives the build and serve steps. Randomness comes from the host (`crypto.getRandomValues`), so the module has no wasm-bindgen imports. Node tests drive the exports directly. Tested: wasm32 build, native unit tests, and the page script's syntax. Node tests (`playground/test/playground.test.mjs`) drive the exports and pass. A CI job (`playground` in `ci.yml`) builds the wasm module and runs them. Not tested: the page in a browser, and the CI job on GitHub.
 - [x] CI gate for business rules: a GitHub Action that runs `stress` on pricing or discount rule files in pull requests and comments on any new counterexample.
-  - Status: done, not yet run on GitHub. `.github/workflows/rules-gate.yml` stresses changed `.econ`, `.logic` and `.crypto` files and fails on a counterexample or rule conflict. On failure it comments the reports on the PR, for same-repository PRs only (fork PRs have a read-only token). Each failing run adds a new comment; updating one comment in place is not done.
+  - Status: done, not yet run on GitHub. `.github/workflows/rules-gate.yml` stresses changed `.econ`, `.logic` and `.crypto` files and fails on a counterexample or rule conflict. On failure it comments the reports on the PR, for same-repository PRs only (fork PRs have a read-only token). It updates one comment in place, found by a hidden marker, instead of adding a new one each run. Not yet run on GitHub. A later passing run leaves the old failure comment in place.
 - [x] Conjecture bank: store mutants and their verdict history in the database, so surviving conjectures form a browsable feed of candidate results.
-  - Status: done. `mutate --db PATH` records each candidate with its verdict, and `bank list --db PATH` shows the history. Known gap: some mutants are not propositions (for example `(n * 1)`), and the bank does not filter them yet.
+  - Status: done. `mutate --db PATH` records each candidate with its verdict, and `bank list --db PATH` shows the history. Non-propositions such as `(n * 1)` are skipped before they are stored (commit `3fe52cf`).
 - [x] Explain-why for disproofs: for each counterexample, show the minimal witness and the specific rule or property that fires, reusing the shrinking in `stress.rs`.
   - Status: done. `stress` prints `why:` lines from `stress::explain_failure`: the rules that fire, their guards, and the claim's sides. The golden tests check the output.
 - [x] More DSL domains as packs: unit conversion, tax brackets, scheduling. Each one ships with examples and a test file, which makes them useful templates.

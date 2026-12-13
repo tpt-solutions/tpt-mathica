@@ -31,7 +31,25 @@ setting if `tpt-mathica-lsp` is not on your `PATH`.
 
 Run these from the repository root.
 
-**1. Check a file of theorems.** Every declaration is checked, and the proof
+**1. Catch a bug in an implementation.** `net` is the Lean spec. `discount_buggy`
+is an implementation with a rounding error, and `discount_fixed` is the
+corrected one. The `bridge` command runs both on the same inputs. (The examples
+are built with `cargo build -p tpt-mathica-cli --examples`. A Python version,
+`examples/discount.py`, works the same way.)
+
+```sh
+$ tpt-mathica bridge examples/discount.lean --fn net --exec target/debug/examples/discount_buggy --cases 500
+net: MISMATCH with `target/debug/examples/discount_buggy`
+  minimal input: qty = 2, price = 5
+  spec gives 9, implementation gives 10
+  first found: qty = 63, price = 16385
+$ echo $?
+1
+$ tpt-mathica bridge examples/discount.lean --fn net --exec target/debug/examples/discount_fixed --cases 500
+net: agrees with `target/debug/examples/discount_fixed` on 270 inputs, 230 skipped where the spec overflows 64-bit arithmetic
+```
+
+**2. Check a file of theorems.** Every declaration is checked, and the proof
 bodies go through the kernel.
 
 ```sh
@@ -46,7 +64,7 @@ $ tpt-mathica check examples/theorems/arithmetic.tpt
   [OK]   every_nat_equals_itself  (kernel-checked)
 ```
 
-**2. See a wrong claim rejected.** Exit status 1 means at least one check failed.
+**3. See a wrong claim rejected.** Exit status 1 means at least one check failed.
 
 ```sh
 $ tpt-mathica check examples/theorems/rejected.tpt
@@ -57,7 +75,7 @@ $ tpt-mathica check examples/theorems/rejected.tpt
   [FAIL] stale_definition: `refl`: the two sides are not definitionally equal
 ```
 
-**3. Find a counterexample to a false conjecture.**
+**4. Find a counterexample to a false conjecture.**
 
 ```sh
 $ tpt-mathica conjecture "forall n : nat, n + 0 = n + 1"
@@ -71,7 +89,7 @@ Evaluation:
   (0 = 1) is false
 ```
 
-**4. Stress-test a pricing rule set.** The `no_overcharge` property fails, and
+**5. Stress-test a pricing rule set.** The `no_overcharge` property fails, and
 the tool gives a minimal witness.
 
 ```sh
@@ -89,7 +107,7 @@ properties:
       edge case: overflows 64-bit arithmetic at qty = 4398046511103, price = 4194305
 ```
 
-**5. Solve a puzzle.**
+**6. Solve a puzzle.**
 
 ```sh
 $ tpt-mathica stress examples/knights.logic --domain logic
@@ -97,7 +115,7 @@ $ tpt-mathica stress examples/knights.logic --domain logic
   A is a knight, B is a knave
 ```
 
-**6. Start your own file.** `new` writes a commented starter that the matching
+**7. Start your own file.** `new` writes a commented starter that the matching
 command accepts unchanged.
 
 ```sh

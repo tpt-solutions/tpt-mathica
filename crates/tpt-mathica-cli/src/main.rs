@@ -61,6 +61,7 @@ fn print_help() {
     println!("  tpt-mathica bridge <spec.lean> --fn NAME --exec \"CMD\" [--cases N] [--width W] [--timeout MS]");
     println!("                                                differential test of a Lean def against CMD");
     println!("  tpt-mathica lean import <lemmas.json> [--library PATH]");
+    println!("  tpt-mathica lean export [--library PATH] [--out FILE]");
     println!("                                                import Lean lemma statements (no proofs accepted)");
     println!("  tpt-mathica bank list --db PATH               list conjectures recorded by mutate --db");
     println!("  tpt-mathica watch <file>                      re-check on save; print only changed verdicts");

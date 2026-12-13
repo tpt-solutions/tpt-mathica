@@ -142,6 +142,52 @@ fn lean_import_checks_statements_and_writes_the_library() {
 }
 
 #[test]
+fn lean_export_round_trips_through_import() {
+    let lib = temp_path("export-lib.json");
+    let out_file = temp_path("export-out.json");
+    let lib2 = temp_path("export-lib2.json");
+    for p in [&lib, &out_file, &lib2] {
+        let _ = std::fs::remove_file(p);
+    }
+    let imported = run(&[
+        "lean",
+        "import",
+        &example("examples/lean_mathlib_sample.json"),
+        "--library",
+        lib.to_str().unwrap(),
+    ]);
+    assert_eq!(imported.status.code(), Some(0), "{}", stderr(&imported));
+
+    let exported = run(&[
+        "lean",
+        "export",
+        "--library",
+        lib.to_str().unwrap(),
+        "--out",
+        out_file.to_str().unwrap(),
+    ]);
+    assert_eq!(exported.status.code(), Some(0), "{}", stderr(&exported));
+    assert!(stdout(&exported).contains("Exported 3 lemma(s)"), "{}", stdout(&exported));
+
+    let reimported = run(&[
+        "lean",
+        "import",
+        out_file.to_str().unwrap(),
+        "--library",
+        lib2.to_str().unwrap(),
+    ]);
+    assert_eq!(reimported.status.code(), Some(0), "{}", stderr(&reimported));
+    assert!(stdout(&reimported).contains("3 statement(s) well-formed"), "{}", stdout(&reimported));
+}
+
+#[test]
+fn lean_export_rejects_unknown_options() {
+    let o = run(&["lean", "export", "--bogus", "x"]);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(stderr(&o).contains("unknown option: --bogus"), "{}", stderr(&o));
+}
+
+#[test]
 fn conjecture_finds_a_counterexample_to_a_false_claim() {
     let o = run(&["conjecture", "forall n : nat, n + 0 = n + 1"]);
     assert_eq!(o.status.code(), Some(0));
