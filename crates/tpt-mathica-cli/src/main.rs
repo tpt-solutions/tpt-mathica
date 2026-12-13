@@ -139,6 +139,7 @@ fn cmd_conjecture(args: &[String]) {
                 .join(", ");
             println!();
             println!("Found counterexample: {assignment}");
+            println!("  (found by native evaluation: untrusted until the kernel confirms it)");
             if let Some(eval) = tpt_mathica_counterexample::explain(&term, &vals) {
                 println!();
                 println!("Evaluation:");
@@ -272,7 +273,7 @@ fn cmd_check(args: &[String]) {
     let mut ok = true;
     for (name, result) in &results {
         match result {
-            Ok(()) => println!("  [OK]   {name}"),
+            Ok(()) => println!("  [OK]   {name}  (kernel-checked)"),
             Err(err) => {
                 ok = false;
                 eprintln!("  [FAIL] {name}: {err}");
@@ -394,7 +395,7 @@ fn cmd_mutate(args: &[String]) {
     println!();
     println!("Certified proofs ({proved}):");
     for c in report.proved() {
-        println!("  [PROVED] ({}) {}", c.rule.name(), c.expr);
+        println!("  [PROVED] ({}) {}  (certified by the structural prover)", c.rule.name(), c.expr);
     }
     println!();
     println!(

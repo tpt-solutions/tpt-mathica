@@ -35,7 +35,7 @@ fn check_passes_every_arithmetic_example() {
     let o = run(&["check", &example("examples/theorems/arithmetic.tpt")]);
     assert_eq!(o.status.code(), Some(0), "stderr: {}", stderr(&o));
     let out = stdout(&o);
-    assert!(out.contains("[OK]   addition"), "{out}");
+    assert!(out.contains("[OK]   addition  (kernel-checked)"), "{out}");
     assert!(out.contains("[OK]   every_nat_equals_itself"), "{out}");
     assert!(!out.contains("[FAIL]"), "{out}");
 }

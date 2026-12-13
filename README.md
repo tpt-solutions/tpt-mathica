@@ -36,14 +36,14 @@ bodies go through the kernel.
 
 ```sh
 $ tpt-mathica check examples/theorems/arithmetic.tpt
-  [OK]   two
-  [OK]   four
-  [OK]   two_is_two
-  [OK]   four_is_four
-  [OK]   addition
-  [OK]   division
-  [OK]   remainder
-  [OK]   every_nat_equals_itself
+  [OK]   two  (kernel-checked)
+  [OK]   four  (kernel-checked)
+  [OK]   two_is_two  (kernel-checked)
+  [OK]   four_is_four  (kernel-checked)
+  [OK]   addition  (kernel-checked)
+  [OK]   division  (kernel-checked)
+  [OK]   remainder  (kernel-checked)
+  [OK]   every_nat_equals_itself  (kernel-checked)
 ```
 
 **2. See a wrong claim rejected.** Exit status 1 means at least one check failed.
@@ -65,6 +65,7 @@ Searching for counterexample...
   method = bounded exhaustive enumeration (bound = 100)
 
 Found counterexample: 0
+  (found by native evaluation: untrusted until the kernel confirms it)
 
 Evaluation:
   (0 = 1) is false
@@ -78,8 +79,8 @@ $ tpt-mathica stress examples/discount.econ --domain econ
 rules:
   conflict: rules `bulk` and `vip` disagree on `discount` at qty = 15, price = 274877906944
 properties:
-  discount_bounded: holds (300 inputs)
-  no_overcharge: FAILS at qty = 0, price = 501
+  discount_bounded: holds (300 inputs, bounded search: not a proof)
+  no_overcharge: FAILS at qty = 0, price = 501 (native evaluation, untrusted)
       first found: qty = 0, price = 70368744177664
       edge case: overflows 64-bit arithmetic at qty = 4398046511103, price = 4194305
 ```

@@ -182,10 +182,10 @@ pub fn cmd_stress(args: &[String]) {
     for p in &spec.properties {
         let r = stress_claim(&p.name, &spec.vars, &spec.rules, &p.claim, &opts);
         match &r.verdict {
-            Verdict::Holds => println!("  {}: holds ({} inputs)", r.name, r.cases_run),
+            Verdict::Holds => println!("  {}: holds ({} inputs, bounded search: not a proof)", r.name, r.cases_run),
             Verdict::Fails { witness, minimal } => {
                 failed = true;
-                println!("  {}: FAILS at {}", r.name, render(minimal));
+                println!("  {}: FAILS at {} (native evaluation, untrusted)", r.name, render(minimal));
                 println!("      first found: {}", render(witness));
             }
             Verdict::Inconclusive(m) => println!("  {}: inconclusive: {m}", r.name),
