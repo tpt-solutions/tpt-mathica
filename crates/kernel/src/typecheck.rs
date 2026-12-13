@@ -52,7 +52,7 @@ pub fn infer(ctx: &Context, t: &RcTerm) -> Result<RcTerm, KernelError> {
             let at = infer(ctx, a)?;
             match ft.as_ref() {
                 Pi { dom, body } => {
-                    if def_eq(&at, dom) {
+                    if subtype(&at, dom) {
                         Ok(subst_infer(body, a))
                     } else {
                         Err(KernelError::DomainMismatch {
@@ -76,7 +76,11 @@ pub fn infer(ctx: &Context, t: &RcTerm) -> Result<RcTerm, KernelError> {
             }
         }
         Refl { ty, tm } => {
-            let _ = infer(ctx, tm)?;
+            // `refl tm : tm = tm` only when `tm` actually inhabits `ty`.
+            let tm_ty = infer(ctx, tm)?;
+            if !def_eq(&tm_ty, ty) {
+                return Err(KernelError::InvalidRefl);
+            }
             Ok(Term::eq(ty.clone(), tm.clone(), tm.clone()))
         }
         And { a, b } => {
@@ -157,7 +161,8 @@ pub fn infer(ctx: &Context, t: &RcTerm) -> Result<RcTerm, KernelError> {
             let ft = infer(ctx, f)?;
             let ft = whnf(&ft);
             let (fdom, fbody) = expect_pi(&ft)?;
-            if !def_eq(&fdom, a) || !def_eq(&fbody, c) {
+            // `fbody` lives under the function binder: lower it before comparing with `c`.
+            if !def_eq(&fdom, a) || !def_eq(&crate::normalize::shift(&fbody, -1, 0), c) {
                 return Err(KernelError::DomainMismatch {
                     expected: format!("({:?}) -> {:?}", a, c),
                     found: format!("{:?}", ft),
@@ -166,7 +171,7 @@ pub fn infer(ctx: &Context, t: &RcTerm) -> Result<RcTerm, KernelError> {
             let gt = infer(ctx, g)?;
             let gt = whnf(&gt);
             let (gdom, gbody) = expect_pi(&gt)?;
-            if !def_eq(&gdom, b) || !def_eq(&gbody, c) {
+            if !def_eq(&gdom, b) || !def_eq(&crate::normalize::shift(&gbody, -1, 0), c) {
                 return Err(KernelError::DomainMismatch {
                     expected: format!("({:?}) -> {:?}", b, c),
                     found: format!("{:?}", gt),
@@ -219,5 +224,21 @@ pub fn check(ctx: &Context, t: &RcTerm, expected: &RcTerm) -> Result<(), KernelE
             expected: format!("{:?}", expected),
             found: format!("{:?}", inferred),
         })
+    }
+}
+
+/// Cumulative subtyping used for argument checks: `Sort l <: Sort m` when
+/// `l <= m`, and `Pi` is covariant in its codomain (domains must agree).
+pub fn subtype(a: &RcTerm, b: &RcTerm) -> bool {
+    if def_eq(a, b) {
+        return true;
+    }
+    let (na, nb) = (normalize(a), normalize(b));
+    match (na.as_ref(), nb.as_ref()) {
+        (Sort(l), Sort(m)) => l <= m,
+        (Pi { dom: d1, body: b1 }, Pi { dom: d2, body: b2 }) => {
+            def_eq(d1, d2) && subtype(b1, b2)
+        }
+        _ => false,
     }
 }

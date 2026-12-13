@@ -18,6 +18,10 @@ pub enum Prim {
     Mul,
     /// `sub : Nat -> Nat -> Nat`
     Sub,
+    /// `div : Nat -> Nat -> Nat` (Lean semantics: `n / 0 = 0`).
+    Div,
+    /// `mod : Nat -> Nat -> Nat` (Lean semantics: `n % 0 = n`).
+    Mod,
     /// `gt : Nat -> Nat -> Bool`
     Gt,
     /// `ge : Nat -> Nat -> Bool`
@@ -38,6 +42,17 @@ pub enum Prim {
     NatRec,
     /// `transport : (A : Type) -> (P : A -> Type) -> (a b : A) -> Eq A a b -> P a -> P b`
     Transport,
+    /// `Sigma : (A : Type) -> (A -> Type) -> Type` (dependent pair type).
+    SigmaTy,
+    /// `List : Type -> Type`
+    ListTy,
+    /// `nil : (A : Type) -> List A`
+    Nil,
+    /// `cons : (A : Type) -> A -> List A -> List A`
+    Cons,
+    /// `ListRec : (A : Type) -> (P : List A -> Type) -> P (nil A) ->
+    ///   ((hd : A) -> (tl : List A) -> P tl -> P (cons A hd tl)) -> (xs : List A) -> P xs`
+    ListRec,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -193,5 +208,37 @@ impl Term {
 
     pub fn bool(b: bool) -> RcTerm {
         Rc::new(Term::Const(if b { Prim::BTrue } else { Prim::BFalse }))
+    }
+
+    /// Apply a head term to a list of arguments, left to right.
+    pub fn apps(head: RcTerm, args: &[RcTerm]) -> RcTerm {
+        args.iter().fold(head, |f, a| Term::app(f, a.clone()))
+    }
+
+    // --- Dependent pairs and lists (primitive-backed) ---
+
+    /// `Sigma A B`, where `B` is a function `A -> Type` (a lambda term).
+    pub fn sigma(a: RcTerm, b: RcTerm) -> RcTerm {
+        Term::apps(Term::const_(Prim::SigmaTy), &[a, b])
+    }
+    /// `List A`
+    pub fn list(a: RcTerm) -> RcTerm {
+        Term::app(Term::const_(Prim::ListTy), a)
+    }
+    /// `nil A`
+    pub fn nil(a: RcTerm) -> RcTerm {
+        Term::app(Term::const_(Prim::Nil), a)
+    }
+    /// `cons A hd tl`
+    pub fn cons(a: RcTerm, hd: RcTerm, tl: RcTerm) -> RcTerm {
+        Term::apps(Term::const_(Prim::Cons), &[a, hd, tl])
+    }
+    /// `ListRec A P z s xs`
+    pub fn list_rec(a: RcTerm, mot: RcTerm, nil_case: RcTerm, cons_case: RcTerm, xs: RcTerm) -> RcTerm {
+        Term::apps(Term::const_(Prim::ListRec), &[a, mot, nil_case, cons_case, xs])
+    }
+    /// `NatRec P z s n`
+    pub fn nat_rec(mot: RcTerm, zero_case: RcTerm, succ_case: RcTerm, n: RcTerm) -> RcTerm {
+        Term::apps(Term::const_(Prim::NatRec), &[mot, zero_case, succ_case, n])
     }
 }

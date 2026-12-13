@@ -128,3 +128,28 @@ fn contexts_bind_variables() {
     assert_eq!(infer(&ctx, &rc(Term::Var(0))).unwrap(), nat_ty());
     assert!(infer(&ctx, &rc(Term::Var(1))).is_err());
 }
+
+#[test]
+fn arithmetic_and_comparison_prims_are_binary() {
+    // `add 1 2 : Nat` and `gt 1 2 : Bool` must type-check with both arguments.
+    let add = Term::apps(Term::const_(Prim::Add), &[Term::nat(1), Term::nat(2)]);
+    assert_eq!(infer(&Context::new(), &add).unwrap(), nat_ty());
+    let gt = Term::apps(Term::const_(Prim::Gt), &[Term::nat(1), Term::nat(2)]);
+    assert_eq!(infer(&Context::new(), &gt).unwrap(), bool_ty());
+    let eq = Term::apps(Term::const_(Prim::EqNat), &[Term::nat(1), Term::nat(1)]);
+    assert_eq!(infer(&Context::new(), &eq).unwrap(), bool_ty());
+}
+
+#[test]
+fn deep_numeral_eq_and_drop() {
+    // Regression: unary numerals of depth NUMERAL_DEPTH must compare and drop
+    // without overflowing the test-thread stack (see .cargo/config.toml).
+    let a = Term::nat(NUMERAL_DEPTH);
+    let b = Term::nat(NUMERAL_DEPTH);
+    assert!(a == b);
+    assert_eq!(Term::as_nat(&a), Some(NUMERAL_DEPTH));
+    drop(a);
+    drop(b);
+}
+/// Depth used by `deep_numeral_eq_and_drop`.
+const NUMERAL_DEPTH: u64 = 2000;

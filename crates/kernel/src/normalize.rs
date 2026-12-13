@@ -7,6 +7,19 @@ use crate::term::RcTerm;
 use crate::term::Term::*;
 use crate::term::Prim;
 
+/// Peel a `Succ` chain off `t`, returning the non-`Succ` base and the number of
+/// `Succ` layers removed.
+fn unwind_succ(t: &RcTerm) -> (RcTerm, usize) {
+    let mut count = 0usize;
+    let mut cur = t.clone();
+    while let Succ(inner) = cur.as_ref() {
+        count += 1;
+        let next = inner.clone();
+        cur = next;
+    }
+    (cur, count)
+}
+
 /// Shift free variables `>= cutoff` by `delta` (de Bruijn lifting).
 pub fn shift(t: &RcTerm, delta: i64, cutoff: u32) -> RcTerm {
     match t.as_ref() {
@@ -33,7 +46,16 @@ pub fn shift(t: &RcTerm, delta: i64, cutoff: u32) -> RcTerm {
             f: shift(f, delta, cutoff),
             a: shift(a, delta, cutoff),
         }),
-        Succ(x) => Rc::new(Succ(shift(x, delta, cutoff))),
+        Succ(_) => {
+            // Unwind numeral chains iteratively so depth does not grow with the
+            // numeral's size (keeps the stack flat for large `Nat` literals).
+            let (base, count) = unwind_succ(t);
+            let mut r = shift(&base, delta, cutoff);
+            for _ in 0..count {
+                r = Rc::new(Succ(r));
+            }
+            r
+        }
         Eq { ty, lhs, rhs } => Rc::new(Eq {
             ty: shift(ty, delta, cutoff),
             lhs: shift(lhs, delta, cutoff),
@@ -94,7 +116,9 @@ pub fn subst(t: &RcTerm, value: &RcTerm, cutoff: u32) -> RcTerm {
     match t.as_ref() {
         Var(i) => {
             if *i == cutoff {
-                value.clone()
+                // `value` lives outside the `cutoff` binders it now sits under,
+                // so its free variables must be lifted by `cutoff`.
+                shift(value, cutoff as i64, 0)
             } else if *i > cutoff {
                 Rc::new(Var(i - 1))
             } else {
@@ -117,7 +141,15 @@ pub fn subst(t: &RcTerm, value: &RcTerm, cutoff: u32) -> RcTerm {
             f: subst(f, value, cutoff),
             a: subst(a, value, cutoff),
         }),
-        Succ(x) => Rc::new(Succ(subst(x, value, cutoff))),
+        Succ(_) => {
+            // Iterative over numeral chains; see `shift`.
+            let (base, count) = unwind_succ(t);
+            let mut r = subst(&base, value, cutoff);
+            for _ in 0..count {
+                r = Rc::new(Succ(r));
+            }
+            r
+        }
         Eq { ty, lhs, rhs } => Rc::new(Eq {
             ty: subst(ty, value, cutoff),
             lhs: subst(lhs, value, cutoff),
@@ -291,10 +323,14 @@ pub fn normalize(t: &RcTerm) -> RcTerm {
             body: normalize(body),
         }),
         App { f, a } => {
-            let inner = Rc::new(App {
-                f: normalize(f),
-                a: normalize(a),
-            });
+            let nf = normalize(f);
+            let na = normalize(a);
+            // Beta: `(fun x => b) a ~> b[a/x]`. Needed so eliminators whose
+            // cases are lambdas (e.g. `ListRec`) reduce to their results.
+            if let Lam { body, .. } = nf.as_ref() {
+                return normalize(&subst(body, &na, 0));
+            }
+            let inner = Rc::new(App { f: nf, a: na });
             if let Some(r) = reduce_app_if_prim(&inner) {
                 normalize(&r)
             } else {
