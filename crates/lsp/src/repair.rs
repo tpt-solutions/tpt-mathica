@@ -1,5 +1,5 @@
 ﻿use std::collections::{HashMap, HashSet};
-use kernel::term::{RcTerm, Term};
+use kernel::term::RcTerm;
 use parser::ast::{Decl, Exp};
 use tower_lsp::lsp_types::Range;
 use crate::util::{decl_range_for, full_range};
@@ -44,12 +44,14 @@ pub fn repair(src: &str, prev_src: Option<&str>) -> Vec<RepairSuggestion> {
     }
     let mut out = Vec::new();
     for (i, decl) in decls.iter().enumerate() {
-        let Decl::Theorem { name, ty, .. } = decl else { continue; };
+        let Decl::Theorem { name, ty, body } = decl else { continue; };
         let Err(msg) = &checked[i].1 else { continue; };
         let msg = msg.clone();
         let range = decl_range_for(src, "theorem", name).unwrap_or_else(|| full_range(src));
         let deps = referenced_names(ty);
-        let caused: Vec<String> = deps.iter().cloned().filter(|d| changed_defs.contains(d)).collect();
+        let reach = reachable_defs(&decls, &[ty, body]);
+        let mut caused: Vec<String> = reach.iter().filter(|d| changed_defs.contains(*d)).cloned().collect();
+        caused.sort();
         let globals = globals_up_to(&decls, i);
         let mut suggestion = None;
         if let Ok(t) = elaborator::elaborate_with(&globals, ty) {
@@ -80,14 +82,43 @@ pub fn repair(src: &str, prev_src: Option<&str>) -> Vec<RepairSuggestion> {
     out
 }
 
+/// The definitions declared before `upto`, with their elaborated (unfolded)
+/// bodies. Definitions whose bodies fail to elaborate are left out.
 fn globals_up_to(decls: &[Decl], upto: usize) -> Vec<(String, RcTerm)> {
-    let mut globals: Vec<(String, RcTerm)> = Vec::new();
+    let mut defs: Vec<(String, RcTerm)> = Vec::new();
     for d in decls.iter().take(upto) {
-        if let Decl::Definition { name, .. } = d {
-            globals.push((name.clone(), Term::sort(kernel::level::Level::zero())));
+        if let Decl::Definition { name, body, .. } = d {
+            if let Ok(t) = elaborator::elaborate_with(&defs, body) {
+                defs.push((name.clone(), t));
+            }
         }
     }
-    globals
+    defs
+}
+
+/// Every definition reachable from `roots`, following names through the bodies
+/// of definitions (a definition change can break a proof indirectly).
+fn reachable_defs(decls: &[Decl], roots: &[&Exp]) -> HashSet<String> {
+    let bodies: HashMap<&str, &Exp> = decls
+        .iter()
+        .filter_map(|d| match d {
+            Decl::Definition { name, body, .. } => Some((name.as_str(), body)),
+            _ => None,
+        })
+        .collect();
+    let mut stack: Vec<String> = Vec::new();
+    for r in roots {
+        collect_vars(r, &mut stack);
+    }
+    let mut seen: HashSet<String> = HashSet::new();
+    while let Some(n) = stack.pop() {
+        if seen.insert(n.clone()) {
+            if let Some(b) = bodies.get(n.as_str()) {
+                collect_vars(b, &mut stack);
+            }
+        }
+    }
+    seen
 }
 
 fn referenced_names(exp: &Exp) -> Vec<String> {
@@ -103,5 +134,42 @@ fn collect_vars(e: &Exp, out: &mut Vec<String>) {
         Exp::Arrow(a, b) | Exp::App(a, b) | Exp::Bin(_, a, b) | Exp::And(a, b) | Exp::Or(a, b) => { collect_vars(a, out); collect_vars(b, out); }
         Exp::Not(a) => collect_vars(a, out),
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn valid_program_needs_no_repair() {
+        let src = "definition c : nat := 3\ntheorem t : forall n : nat, n = n := fun n : nat, refl\n";
+        assert!(repair(src, None).is_empty());
+    }
+
+    #[test]
+    fn unparseable_program_needs_no_repair() {
+        assert!(repair("theorem : := ", None).is_empty());
+    }
+
+    #[test]
+    fn broken_proof_gets_a_suggestion() {
+        // The body is a function, not a proof of an equality.
+        let src = "theorem t : forall n : nat, n = n := fun n : nat, fun m : nat, m\n";
+        let s = repair(src, None);
+        assert_eq!(s.len(), 1, "suggestions: {s:?}");
+        assert_eq!(s[0].name, "t");
+        assert!(s[0].message.contains("broken") || s[0].message.contains("automatically"), "{}", s[0].message);
+    }
+
+    #[test]
+    fn changed_definition_breaks_proof_and_is_blamed() {
+        let prev = "definition c : nat := 3\ntheorem t : c = 3 := refl\n";
+        assert!(repair(prev, None).is_empty(), "unchanged program must be clean");
+        let src = "definition c : nat := 4\ntheorem t : c = 3 := refl\n";
+        let s = repair(src, Some(prev));
+        assert_eq!(s.len(), 1, "suggestions: {s:?}");
+        assert_eq!(s[0].name, "t");
+        assert!(s[0].caused_by.contains(&"c".to_string()), "caused_by: {:?}", s[0].caused_by);
     }
 }

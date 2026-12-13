@@ -56,3 +56,28 @@ pub fn full_range(src: &str) -> Range {
     let end = offset_to_position(src, src.len());
     Range { start: Position { line: 0, character: 0 }, end }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offset_and_position_round_trip() {
+        let src = "ab\ncd\nef";
+        for off in [0usize, 1, 2, 3, 4, 6] {
+            let p = offset_to_position(src, off);
+            assert_eq!(position_to_offset(src, p), off, "offset {off}");
+        }
+        assert_eq!(offset_to_position(src, 3), Position { line: 1, character: 0 });
+    }
+
+    #[test]
+    fn decl_range_spans_to_next_declaration() {
+        let src = "theorem a : true := true\ntheorem b : true := true\n";
+        let r = decl_range_for(src, "theorem", "a").unwrap();
+        assert_eq!(r.start.line, 0);
+        assert_eq!(r.end.line, 1);
+        assert!(position_in_range(&r, Position { line: 0, character: 3 }));
+        assert!(!position_in_range(&r, Position { line: 1, character: 5 }));
+    }
+}

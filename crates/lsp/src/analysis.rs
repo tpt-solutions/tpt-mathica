@@ -96,3 +96,35 @@ fn localize_parse_error(src: &str, e: &str) -> Range {
     }
     full_range(src)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn valid_program_has_no_diagnostics() {
+        let src = "definition c : nat := 3\ntheorem t : forall n : nat, n = n := fun n : nat, refl\n";
+        let a = analyze(src);
+        assert!(a.diagnostics.is_empty(), "unexpected: {:?}", a.diagnostics);
+        assert_eq!(a.decls.len(), 2);
+        assert_eq!(a.decls[1].kind, "theorem");
+        assert!(a.decls[1].goal_view.starts_with("Goal (t)"));
+    }
+
+    #[test]
+    fn parse_error_is_reported_as_parser_diagnostic() {
+        let a = analyze("theorem : := ");
+        assert_eq!(a.diagnostics.len(), 1);
+        assert_eq!(a.diagnostics[0].source, "parser");
+        assert_eq!(a.diagnostics[0].severity, Severity::Error);
+    }
+
+    #[test]
+    fn non_proposition_statement_is_a_kernel_diagnostic() {
+        // `c` has type `nat`, so it is not a statement.
+        let a = analyze("definition c : nat := 3\ntheorem t : c := true\n");
+        let kernel: Vec<_> = a.diagnostics.iter().filter(|d| d.source == "kernel").collect();
+        assert_eq!(kernel.len(), 1, "diagnostics: {:?}", a.diagnostics);
+        assert_eq!(kernel[0].range.start.line, 1, "diagnostic should point at the theorem");
+    }
+}
