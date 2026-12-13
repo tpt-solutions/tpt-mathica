@@ -42,10 +42,7 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      # Warnings are reported but do not fail the job yet. Remove
-      # `continue-on-error` once the 45 style warnings in TODO.md are fixed.
-      - name: Clippy
-        continue-on-error: true
+      - name: Clippy (warnings are errors)
         run: cargo clippy --workspace --all-targets -- -D warnings
 
   editor:

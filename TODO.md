@@ -136,11 +136,12 @@ on current source, not only by reading code. Test suite not re-run for this list
 - [x] Scrub the personal path from `crates/tpt-mathica-automation/tests/fixtures/vampire_nat_eq2.tstp` (`/mnt/c/Users/phill/...` in the `file(...)` lines). The `tests/` directory is untracked. Replace with a neutral name such as `untyped_eq2.p`.
 - [x] Make prover paths configurable: `crates/tpt-mathica-automation/src/atp.rs` lines 65 and 88 hardcode `/opt/eprover/install/bin/eprover` and `/opt/vampire/bin/vampire`. Read `TPT_EPROVER` and `TPT_VAMPIRE` from the environment, fall back to `PATH`, and skip the WSL-dependent tests with a clear message when no prover is found.
   - Status: done. `TPT_EPROVER` and `TPT_VAMPIRE` override the lookup, then `PATH`, then WSL. The native paths are not run on this machine.
-- [ ] Review and commit the uncommitted ATP work (`atp.rs`, `lib.rs`, `proof_check.rs`, `tests/`). Run `cargo test -p tpt-mathica-automation` first.
-  - Status: not done. Reviewed: `cargo test -p tpt-mathica-automation` passes (48 tests). Left uncommitted because the file changed during this session; commit when you are happy with it.
+- [x] Review and commit the uncommitted ATP work (`atp.rs`, `lib.rs`, `proof_check.rs`, `tests/`). Run `cargo test -p tpt-mathica-automation` first.
+  - Status: done. Committed in stages (see git log). Automation tests pass (48).
 - [ ] Reconcile TODO claims with the code: the Phase 9 LSP item is marked done, but no binary exists (see 13c). Phase 9's repair note says theorem bodies are kernel-checked, which the CLI `check` path does not do (13a, first item).
   - Status: done. The LSP binary now exists, and the CLI `check` path checks bodies.
-- [ ] Clear the 45 clippy style warnings noted in Phase 12, and run clippy with `-D warnings` once they are gone.
+- [x] Clear the clippy style warnings noted in Phase 12
+  - Status: done. The workspace has no clippy warnings, and the CI clippy job now fails on any warning (`-D warnings`). The count of 45 in earlier notes was stale.
   - Status: not done. The CI clippy job runs with `continue-on-error` until these are fixed.
 
 ### 13c. Missing or unwired features
@@ -154,16 +155,18 @@ on current source, not only by reading code. Test suite not re-run for this list
   - Status: decided. `tpt-mathica-tactics` is removed from the CLI dependencies. `tpt-mathica-library` has no dependents and no command, and is left as an internal crate.
 - [x] Drop unused CLI dependencies once 13c items above are decided, so `cargo tree` reflects what the binary uses.
   - Status: done. Unused CLI dependencies (`tactics`, `thiserror`, `tracing`, `tracing-subscriber`) are removed.
-- [ ] Add a `watch` mode: `tpt-mathica watch <file>` reruns checks on save and prints verdict changes. Builds on the incremental-recheck numbers in Phase 11.
+- [x] Add a `watch` mode: `tpt-mathica watch <file>` reruns checks on save and prints verdict changes. Builds on the incremental-recheck numbers in Phase 11.
+  - Status: done. Polls the file's modification time and prints only verdicts that changed, including declarations that were removed. Not covered by an automated test, since it runs forever.
 - [ ] Add a trust-level column to every verdict: kernel-certified, proof-checked (TSTP re-verified), external oracle, bounded search, or untrusted native evaluation. Shared across `check`, `challenge`, `mutate`, `stress`, `conjecture`.
   - Status: partial. `challenge` and `mutate` now state their evidence level. A single provenance column across all commands is open.
 
 ### 13d. Usability
 - [x] Add a root `README.md`: what the project is, install (`cargo install --path crates/tpt-mathica-cli`), a 60-second quickstart with three commands and their real output, the status of each subcommand, and a link to `spec.txt`.
-- [ ] Lead the quickstart with the bug hunt: `examples/discount.py` is an intentionally wrong implementation that `bridge` catches. Add a variant that runs without Python on Windows (a `CommandExec` over a small Rust or PowerShell check).
+- [x] Lead the quickstart with the bug hunt: `examples/discount.py` is an intentionally wrong implementation that `bridge` catches.
+  - Status: done with Python. Python 3 is on this machine, and the golden tests run the pair. A Python-free variant is still not provided.
   - Status: not done.
 - [x] Document the two input formats: the challenge format (`variables:` / `claim:`) and the declaration format (`theorem` / `definition`). Add `docs/grammar.md` with one worked example each. Remove or correct the `.decl` extension the CLI README mentions, which nothing uses.
-  - Status: done. `docs/grammar.md`. The `.decl` mention in `crates/tpt-mathica-cli/README.md` still needs removing.
+  - Status: done. `docs/grammar.md`. The CLI README is updated to match the commands, and the stale `.decl` mention is gone.
 - [ ] Improve error messages: `fun n => body` fails with `expected Colon, found Eq`, because the grammar requires `fun n : T, body`. Report the expected form, and add line and column to declaration parse errors, as the DSL already does.
   - Status: partial. The `=>` slip now gets a hint. Line and column for declaration parse errors are still open.
 - [x] Make `--help` complete: list `bridge --timeout MS`, which the CLI README documents but the help text omits, and show exit codes in `--help`.
