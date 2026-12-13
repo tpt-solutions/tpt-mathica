@@ -367,10 +367,68 @@ pub fn from_kernel(t: &RcTerm, env: &mut Vec<String>, counter: &mut usize) -> Na
 /// Definitional equality of two `Named` terms, decided by converting to kernel
 /// terms and using the kernel's `def_eq`.
 pub fn named_def_eq(a: &Named, b: &Named) -> bool {
-    let mut env = Vec::new();
-    let ka = to_kernel(a, &mut env);
-    let kb = to_kernel(b, &mut env);
+    // Pre-seed the environment with every name occurring in either term, so
+    // free hypotheses (e.g. `A` in `A -> B`) convert on both sides with the same
+    // indices. Inner binders still shadow these names as usual.
+    let mut names = Vec::new();
+    collect_var_names(a, &mut names);
+    collect_var_names(b, &mut names);
+    let ka = to_kernel(a, &mut names.clone());
+    let kb = to_kernel(b, &mut names.clone());
     kernel::normalize::def_eq(&ka, &kb)
+}
+
+/// Gather every variable name occurring in `t` (bound or free), without
+/// duplicates, in first-occurrence order.
+fn collect_var_names(t: &Named, out: &mut Vec<String>) {
+    match t {
+        Named::Var(s) => {
+            if !out.contains(s) {
+                out.push(s.clone());
+            }
+        }
+        Named::Pi { dom, body, .. } | Named::Lam { dom, body, .. } => {
+            collect_var_names(dom, out);
+            collect_var_names(body, out);
+        }
+        Named::App { f, a } => {
+            collect_var_names(f, out);
+            collect_var_names(a, out);
+        }
+        Named::Succ(x) => collect_var_names(x, out),
+        Named::Eq { ty, lhs, rhs } => {
+            collect_var_names(ty, out);
+            collect_var_names(lhs, out);
+            collect_var_names(rhs, out);
+        }
+        Named::Refl { ty, tm } => {
+            collect_var_names(ty, out);
+            collect_var_names(tm, out);
+        }
+        Named::And { a, b } | Named::Or { a, b } => {
+            collect_var_names(a, out);
+            collect_var_names(b, out);
+        }
+        Named::AndIntro { a, b, left, right } => {
+            for x in [a, b, left, right] {
+                collect_var_names(x, out);
+            }
+        }
+        Named::AndElimLeft { a, b, p }
+        | Named::AndElimRight { a, b, p }
+        | Named::OrIntroLeft { a, b, p }
+        | Named::OrIntroRight { a, b, p } => {
+            for x in [a, b, p] {
+                collect_var_names(x, out);
+            }
+        }
+        Named::OrElim { a, b, c, f, g, p } => {
+            for x in [a, b, c, f, g, p] {
+                collect_var_names(x, out);
+            }
+        }
+        Named::Sort(_) | Named::Nat | Named::Num(_) | Named::Zero | Named::Const(_) | Named::Hole(_) => {}
+    }
 }
 
 /// Replace every maximal subterm of `t` that is definitionally equal to `pat`

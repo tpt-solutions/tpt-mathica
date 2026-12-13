@@ -20,10 +20,13 @@ impl Goal {
     /// outermost-first order so that `lookup(0)` yields the innermost).
     pub fn kernel_context(&self) -> Context {
         let mut ctx = Context::new();
-        let env: Vec<String> = self.context.iter().map(|(n, _)| n.clone()).collect();
-        for (_, ty) in &self.context {
+        // Each hypothesis's type may only refer to the hypotheses bound before
+        // it, so convert it against exactly that prefix of names.
+        let mut env: Vec<String> = Vec::new();
+        for (name, ty) in &self.context {
             let k = crate::named::to_kernel(ty, &mut env.clone());
             ctx.push(k);
+            env.push(name.clone());
         }
         ctx
     }
@@ -137,25 +140,39 @@ fn assemble(asm: &Assembly, proofs: &[Named]) -> Named {
                 a_ty.clone(),
                 Named::eq(a_ty.clone(), Named::var("z"), a.clone()),
             );
+            // transport A P a b (e : Eq A a b) (pa : P a)  with P z = Eq A z a
             let sym_eq = Named::app(
                 Named::app(
                     Named::app(
-                        Named::app(Named::app(transport.clone(), a_ty.clone()), sym_motive),
-                        a.clone(),
+                        Named::app(
+                            Named::app(
+                                Named::app(transport.clone(), a_ty.clone()),
+                                sym_motive,
+                            ),
+                            a.clone(),
+                        ),
+                        b.clone(),
                     ),
-                    b.clone(),
+                    eq.clone(),
                 ),
                 refl_a,
             );
+            // transport A motive b a (sym_eq : Eq A b a) (proof : motive b)
             Named::app(
                 Named::app(
                     Named::app(
-                        Named::app(Named::app(transport, a_ty.clone()), motive.clone()),
-                        b.clone(),
+                        Named::app(
+                            Named::app(
+                                Named::app(transport, a_ty.clone()),
+                                motive.clone(),
+                            ),
+                            b.clone(),
+                        ),
+                        a.clone(),
                     ),
-                    a.clone(),
+                    sym_eq,
                 ),
-                Named::app(sym_eq, proofs[0].clone()),
+                proofs[0].clone(),
             )
         }
     }
@@ -379,7 +396,10 @@ impl ProofState {
             _ => return TacticResult::Failure("apply: argument is not a function".into()),
         };
         let target_k = to_kernel(&goal.target, &mut env);
-        if !def_eq(&body, &target_k) {
+        // `body` sits under the function's binder, so its free variables are one
+        // higher than in the goal's context: lower them before comparing.
+        let body_outer = kernel::normalize::shift(&body, -1, 0);
+        if !def_eq(&body_outer, &target_k) {
             return TacticResult::Failure(
                 "apply: function result type does not match the goal".into(),
             );
