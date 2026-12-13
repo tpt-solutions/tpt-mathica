@@ -11,6 +11,7 @@ elaborator.workspace = true
 counterexample.workspace = true
 automation.workspace = true
 challenge.workspace = true
+lsp = { path = "../lsp" }
 
 [[bin]]
 name = "benchmarks"

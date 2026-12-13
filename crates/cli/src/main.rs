@@ -10,9 +10,11 @@ use parser::{parse_decls, parse_expr};
 use challenge::{parse_challenge, run as run_challenge};
 use conjecture::{run as run_conjecture, Verdict};
 
+mod dsl_cmd;
+
 const DEFAULT_BOUND: u64 = 100;
 
-fn main() {
+fn real_main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
         print_help();
@@ -23,6 +25,9 @@ fn main() {
         "mutate" => cmd_mutate(&args[1..]),
         "check" => cmd_check(&args[1..]),
         "challenge" => cmd_challenge(&args[1..]),
+        "dsl" => dsl_cmd::cmd_dsl(&args[1..]),
+        "stress" => dsl_cmd::cmd_stress(&args[1..]),
+        "bridge" => dsl_cmd::cmd_bridge(&args[1..]),
         "--help" | "-h" => print_help(),
         other => {
             eprintln!("unknown subcommand: {other}");
@@ -40,6 +45,11 @@ fn print_help() {
     println!("  tpt-mathica mutate <expr> [--bound N]          generate & classify mutants (spec §7.7, §12)");
     println!("  tpt-mathica check <file>                     type-check declarations");
     println!("  tpt-mathica challenge <file> [--bound N]      challenge a claim against assumptions (spec §8)");
+    println!("  tpt-mathica dsl <file> [--domain D]            translate an econ/logic/crypto spec and print it");
+    println!("  tpt-mathica stress <file> [--domain D] [--bound N] [--cases N] [--width W]");
+    println!("                                                 stress-test properties and rules (exit 1 on failure)");
+    println!("  tpt-mathica bridge <spec.lean> --fn NAME --exec \"CMD\" [--cases N] [--width W]");
+    println!("                                                 differential test of a Lean def against CMD (exit 1 on mismatch)");
     println!();
     println!("OPTIONS:");
     println!("  --random [N]   use randomized property testing (N cases, default 256)");
@@ -362,5 +372,18 @@ fn check_decl(ctx: &mut Context, decl: &Decl) -> Result<(), String> {
             }
             Ok(())
         }
+    }
+}
+
+/// Kernel traversals recurse once per numeral level, so bounded searches can
+/// exceed the default 1 MB main-thread stack on Windows. Run on a thread with a
+/// larger stack.
+fn main() {
+    let worker = std::thread::Builder::new()
+        .stack_size(256 * 1024 * 1024)
+        .spawn(real_main)
+        .expect("failed to spawn worker thread");
+    if worker.join().is_err() {
+        exit(101);
     }
 }
