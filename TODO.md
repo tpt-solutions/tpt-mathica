@@ -158,12 +158,12 @@ on current source, not only by reading code. Test suite not re-run for this list
 - [x] Add a `watch` mode: `tpt-mathica watch <file>` reruns checks on save and prints verdict changes. Builds on the incremental-recheck numbers in Phase 11.
   - Status: done. Polls the file's modification time and prints only verdicts that changed, including declarations that were removed. Not covered by an automated test, since it runs forever.
 - [x] Add a trust-level column to every verdict: kernel-certified, proof-checked (TSTP re-verified), external oracle, bounded search, or untrusted native evaluation. Shared across `check`, `challenge`, `mutate`, `stress`, `conjecture`.
-  - Status: done as output labels. `check` says (kernel-checked), `stress` says (bounded search, not a proof) or (native evaluation, untrusted), and `conjecture` and `mutate` say how each result was obtained. A shared enum type that every engine returns is still a follow-up.
+  - Status: done as output labels. `check` says (kernel-checked), `stress` says (bounded search, not a proof) or (native evaluation, untrusted), and `conjecture` and `mutate` say how each result was obtained. A shared enum type that every engine returns is still a follow-up. The labels come from one `Provenance` type in `tpt-mathica-kernel`.
 
 ### 13d. Usability
 - [x] Add a root `README.md`: what the project is, install (`cargo install --path crates/tpt-mathica-cli`), a 60-second quickstart with three commands and their real output, the status of each subcommand, and a link to `spec.txt`.
 - [x] Lead the quickstart with the bug hunt: `examples/discount.py` is an intentionally wrong implementation that `bridge` catches.
-  - Status: done with Python. Python 3 is on this machine, and the golden tests run the pair. A Python-free variant is still not provided.
+  - Status: done. Python is used when present. A Python-free pair is in `crates/tpt-mathica-cli/examples` (`discount_buggy`, `discount_fixed`), built with `cargo build -p tpt-mathica-cli --examples`.
   - Status: not done.
 - [x] Document the two input formats: the challenge format (`variables:` / `claim:`) and the declaration format (`theorem` / `definition`). Add `docs/grammar.md` with one worked example each. Remove or correct the `.decl` extension the CLI README mentions, which nothing uses.
   - Status: done. `docs/grammar.md`. The CLI README is updated to match the commands, and the stale `.decl` mention is gone.
@@ -182,6 +182,7 @@ on current source, not only by reading code. Test suite not re-run for this list
   - Status: done for the documented CLI examples. `crates/tpt-mathica-cli/tests/golden.rs` runs each one and checks exit codes and output.
 - [x] Add an example gallery to the README: a pricing rule set (`discount.econ`), a knights puzzle (`knights.logic`), a cipher (`caesar.crypto`), and a challenge file (`examples/challenges/`), each with the command to run and the expected output.
 - [x] Write a "write your own dialect" guide for the `dsl` crate's `Dialect` trait, with a minimal worked dialect.
+  - Status: done as `docs/dialects.md`. It covers reusing the shared syntax (the `econ` dialect is one short file) and writing a parser for new syntax (`logic`). No new dialect was added as code.
   - Status: done as a pointer guide, `docs/dialects.md`. It has no worked new dialect yet.
 - [x] Publish a cookbook of common tasks: checking a pricing rule before a release, validating a cipher roundtrip, proving a lemma with `challenge`, and differential testing against a reference implementation.
   - Status: done. `docs/cookbook.md`.
