@@ -13,6 +13,7 @@ use tpt_mathica_parser::{parse_decls, parse_expr};
 mod dsl_cmd;
 mod lean_cmd;
 mod new_cmd;
+mod watch_cmd;
 
 const DEFAULT_BOUND: u64 = 100;
 
@@ -32,6 +33,7 @@ fn real_main() {
         "bridge" => dsl_cmd::cmd_bridge(&args[1..]),
         "lean" => lean_cmd::cmd_lean(&args[1..]),
         "new" => new_cmd::cmd_new(&args[1..]),
+        "watch" => watch_cmd::cmd_watch(&args[1..]),
         "--help" | "-h" | "help" => print_help(),
         "--version" | "-V" => println!("tpt-mathica {}", env!("CARGO_PKG_VERSION")),
         other => {
@@ -57,6 +59,7 @@ fn print_help() {
     println!("                                                differential test of a Lean def against CMD");
     println!("  tpt-mathica lean import <lemmas.json> [--library PATH]");
     println!("                                                import Lean lemma statements (no proofs accepted)");
+    println!("  tpt-mathica watch <file>                      re-check on save; print only changed verdicts");
     println!("  tpt-mathica new <econ|logic|crypto|theorem> [--out PATH] [--force]");
     println!("                                                write a commented starter file");
     println!("  tpt-mathica --version");

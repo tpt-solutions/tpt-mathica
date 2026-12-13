@@ -1,9 +1,8 @@
 # tpt-mathica-cli
 
 The command-line interface for TPT Mathica. It builds the `tpt-mathica` binary,
-which exposes the lab's engines (type checking, conjecture search, mutation,
-challenge mode, DSL translation, stress testing, and the Lean differential
-bridge) from one entry point.
+which exposes the lab's engines from one entry point. The root
+[README](../../README.md) has the quickstart; this file lists the commands.
 
 - **Package:** `tpt-mathica-cli` (binary `tpt-mathica`)
 - **Version:** 0.1.0 (see [CHANGELOG.md](CHANGELOG.md))
@@ -26,53 +25,66 @@ cargo run -p tpt-mathica-cli -- --help
 ## Commands
 
 ```text
+tpt-mathica check <file> [--db PATH]
+    Check declarations and their proof bodies through the kernel. Prints [OK]
+    or [FAIL] for each one. --db records them in SQLite.
+
+tpt-mathica watch <file>
+    Re-check the file whenever it changes. Prints only the verdicts that changed.
+
 tpt-mathica conjecture <expr> [--random [N]]
     Search for a counterexample. --random N uses randomized property testing
     with N cases (default 256).
 
 tpt-mathica mutate <expr> [--bound N]
-    Generate and classify mutants (spec §7.7, §12).
-
-tpt-mathica check <file>
-    Type-check declarations. Prints [OK] or [FAIL] for each one.
+    Generate and classify rewritten variants.
 
 tpt-mathica challenge <file> [--bound N]
-    Challenge a claim against assumptions (spec §8).
+    Challenge a claim against its assumptions and axioms.
 
 tpt-mathica dsl <file> [--domain D]
-    Translate an econ, logic, or crypto spec and print it.
+    Translate an econ, logic or crypto spec and print it.
 
 tpt-mathica stress <file> [--domain D] [--bound N] [--cases N] [--width W]
-    Stress-test properties and rules. Exits with status 1 on failure.
+    Stress-test properties and rules.
 
 tpt-mathica bridge <spec.lean> --fn NAME --exec "CMD" [--cases N] [--width W] [--timeout MS]
     Differentially test a Lean definition against an external command.
-    Exits with status 1 on mismatch.
+
+tpt-mathica lean import <lemmas.json> [--library PATH]
+    Check Lean lemma statements for well-formedness and store them in a
+    library. No Lean proof is accepted.
+
+tpt-mathica new <econ|logic|crypto|theorem> [--out PATH] [--force]
+    Write a commented starter file.
 ```
 
 ## Examples
 
 ```sh
-tpt-mathica check path/to/declarations.decl
-tpt-mathica conjecture "forall n : Nat, n + 1 > n" --random 512
-tpt-mathica mutate "forall n : Nat, n + 0 = n" --bound 32
-tpt-mathica challenge examples/challenges/identity.tpt --bound 32
-tpt-mathica dsl examples/discount.econ --domain econ
-tpt-mathica stress examples/discount.econ --domain econ --cases 1000
-tpt-mathica bridge examples/discount.lean --fn net --exec "python3 examples/discount.py" --cases 500
+tpt-mathica check examples/theorems/arithmetic.tpt --db work.db
+tpt-mathica watch examples/theorems/arithmetic.tpt
+tpt-mathica conjecture "forall n : nat, n + 0 = n + 1"
+tpt-mathica mutate "forall n : nat, n + 0 = n" --bound 16
+tpt-mathica challenge examples/challenges/identity.tpt --bound 8
+tpt-mathica stress examples/discount.econ --domain econ --cases 300
+tpt-mathica bridge examples/discount.lean --fn net --exec "python examples/discount_fixed.py" --cases 500
+tpt-mathica lean import examples/lean_mathlib_sample.json --library lib.json
+tpt-mathica new theorem --out starter.tpt
 ```
 
-The `examples/` directory at the repository root has sample inputs:
-
-- `examples/challenges/`: challenge files, including `identity.tpt`, `edge_zero.tpt`, `squared.tpt`, and `axiom_dependent.tpt`.
-- `discount.econ` and `discount.lean`, with `discount.py` and `discount_fixed.py` as implementations to compare against the Lean spec.
-- `knights.logic` and `caesar.crypto`, for the logic and crypto dialects.
+[examples/README.md](../../examples/README.md) lists every example with its
+expected result. [docs/grammar.md](../../docs/grammar.md) describes the file
+formats.
 
 ## Exit codes
 
 - `0`: the command completed successfully.
-- `1`: a property failed (`stress`), the implementation disagrees with the spec (`bridge`), or a file failed to parse or check.
+- `1`: a check failed: a declaration, a property, or a spec mismatch. A file
+  that does not parse also exits 1.
 - `2`: usage error, such as an unknown subcommand or bad arguments.
+- `3`: `bridge` could not run the implementation or the spec. This is a setup
+  problem, not a disagreement.
 
 ## Structure
 
@@ -80,6 +92,10 @@ The `examples/` directory at the repository root has sample inputs:
 | --- | --- |
 | `src/main.rs` | Argument dispatch, `conjecture`, `mutate`, `check`, `challenge`, and the help text |
 | `src/dsl_cmd.rs` | `dsl`, `stress`, and `bridge` |
+| `src/lean_cmd.rs` | `lean import` |
+| `src/new_cmd.rs` | `new` and the starter templates |
+| `src/watch_cmd.rs` | `watch` |
+| `tests/golden.rs` | Golden tests for the documented examples |
 
 Engine work runs on large-stack worker threads. The default main-thread stack on
 Windows (1 MB) is too small for deep numerals (see the kernel README).
