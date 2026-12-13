@@ -70,10 +70,12 @@ rejection of ill-typed terms.
 
 ## Known limitations
 
-- Numerals are unary `Succ` chains. Equality and drop recurse once per level,
-  so very deep numerals need the enlarged thread stack configured in
-  `.cargo/config.toml` (`RUST_MIN_STACK`). Replacing the recursion with an
-  iterative implementation or a numeric literal node is still open (TODO.md, Phase 2).
+- Numerals are unary `Succ` chains. Equality, hashing, drop and typing walk a
+  chain in a loop, so numerals of 200 000 layers work on a 16 MB stack
+  (`tests/deep_numerals.rs`). Other recursion, such as the derived `Debug` output
+  and deep non-numeral terms, still needs the enlarged thread stack configured
+  in `.cargo/config.toml` (`RUST_MIN_STACK`). A numeric literal node is still
+  open (TODO.md, Phase 2).
 - The kernel does not yet check TSTP proof steps returned by external provers.
   Those steps are imported by `tpt-mathica-automation` and remain unverified until
   this is implemented.

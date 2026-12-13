@@ -55,7 +55,9 @@ pub enum Prim {
     ListRec,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+// `PartialEq`, `Eq`, `Hash` and `Drop` are written by hand (below). The derived
+// versions recurse once per `Succ` layer, which overflows the stack on large numerals.
+#[derive(Debug, Clone)]
 pub enum Term {
     /// de Bruijn index (0 = innermost binder)
     Var(u32),
@@ -240,5 +242,167 @@ impl Term {
     /// `NatRec P z s n`
     pub fn nat_rec(mot: RcTerm, zero_case: RcTerm, succ_case: RcTerm, n: RcTerm) -> RcTerm {
         Term::apps(Term::const_(Prim::NatRec), &[mot, zero_case, succ_case, n])
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Numerals are `Succ` chains, so equality, hashing and dropping walk each chain
+// in a loop. Everything else recurses only on its own children, as before.
+
+thread_local! {
+    /// A shared `Zero`, used to unlink a `Succ` chain without allocating.
+    static ZERO: RcTerm = Rc::new(Term::Zero);
+}
+
+fn shared_zero() -> RcTerm {
+    ZERO.try_with(Rc::clone).unwrap_or_else(|_| Rc::new(Term::Zero))
+}
+
+impl PartialEq for Term {
+    fn eq(&self, other: &Term) -> bool {
+        let (mut a, mut b) = (self, other);
+        loop {
+            match (a, b) {
+                (Term::Succ(x), Term::Succ(y)) => {
+                    if Rc::ptr_eq(x, y) {
+                        return true;
+                    }
+                    a = x.as_ref();
+                    b = y.as_ref();
+                }
+                (Term::Succ(_), _) | (_, Term::Succ(_)) => return false,
+                _ => return same_head(a, b),
+            }
+        }
+    }
+}
+
+impl Eq for Term {}
+
+/// Equality for two terms that are not `Succ` at the top. Children are compared
+/// with `==`, so only nesting other than numeral chains recurses.
+fn same_head(a: &Term, b: &Term) -> bool {
+    use Term::*;
+    match (a, b) {
+        (Var(i), Var(j)) => i == j,
+        (Sort(l), Sort(m)) => l == m,
+        (Pi { dom: d1, body: b1 }, Pi { dom: d2, body: b2 })
+        | (Lam { dom: d1, body: b1 }, Lam { dom: d2, body: b2 }) => d1 == d2 && b1 == b2,
+        (App { f: f1, a: a1 }, App { f: f2, a: a2 }) => f1 == f2 && a1 == a2,
+        (Nat, Nat) | (Zero, Zero) => true,
+        (Eq { ty: t1, lhs: l1, rhs: r1 }, Eq { ty: t2, lhs: l2, rhs: r2 }) => {
+            t1 == t2 && l1 == l2 && r1 == r2
+        }
+        (Refl { ty: t1, tm: m1 }, Refl { ty: t2, tm: m2 }) => t1 == t2 && m1 == m2,
+        (And { a: a1, b: b1 }, And { a: a2, b: b2 }) => a1 == a2 && b1 == b2,
+        (Or { a: a1, b: b1 }, Or { a: a2, b: b2 }) => a1 == a2 && b1 == b2,
+        (AndIntro { a: a1, b: b1, left: l1, right: r1 }, AndIntro { a: a2, b: b2, left: l2, right: r2 }) => {
+            a1 == a2 && b1 == b2 && l1 == l2 && r1 == r2
+        }
+        (AndElimLeft { a: a1, b: b1, p: p1 }, AndElimLeft { a: a2, b: b2, p: p2 })
+        | (AndElimRight { a: a1, b: b1, p: p1 }, AndElimRight { a: a2, b: b2, p: p2 })
+        | (OrIntroLeft { a: a1, b: b1, p: p1 }, OrIntroLeft { a: a2, b: b2, p: p2 })
+        | (OrIntroRight { a: a1, b: b1, p: p1 }, OrIntroRight { a: a2, b: b2, p: p2 }) => {
+            a1 == a2 && b1 == b2 && p1 == p2
+        }
+        (
+            OrElim { a: a1, b: b1, c: c1, f: f1, g: g1, p: p1 },
+            OrElim { a: a2, b: b2, c: c2, f: f2, g: g2, p: p2 },
+        ) => a1 == a2 && b1 == b2 && c1 == c2 && f1 == f2 && g1 == g2 && p1 == p2,
+        (Fin(n), Fin(m)) => n == m,
+        (Hole(i), Hole(j)) => i == j,
+        (Const(p), Const(q)) => p == q,
+        _ => false,
+    }
+}
+
+impl std::hash::Hash for Term {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        // Count the `Succ` layers, then hash the first non-`Succ` term. Equal
+        // terms have the same chain length and equal bases, so they hash equally.
+        let mut cur = self;
+        let mut layers: u64 = 0;
+        while let Term::Succ(x) = cur {
+            layers += 1;
+            cur = x.as_ref();
+        }
+        state.write_u64(layers);
+        std::mem::discriminant(cur).hash(state);
+        hash_fields(cur, state);
+    }
+}
+
+/// Hash the fields of a non-`Succ` term. Children hash through `Term::hash`.
+fn hash_fields<H: std::hash::Hasher>(t: &Term, state: &mut H) {
+    use std::hash::Hash;
+    use Term::*;
+    match t {
+        Var(i) => i.hash(state),
+        Sort(l) => l.hash(state),
+        Pi { dom, body } | Lam { dom, body } => {
+            dom.hash(state);
+            body.hash(state);
+        }
+        App { f, a } => {
+            f.hash(state);
+            a.hash(state);
+        }
+        Nat | Zero => {}
+        Succ(_) => unreachable!("Succ layers are counted, not hashed here"),
+        Eq { ty, lhs, rhs } => {
+            ty.hash(state);
+            lhs.hash(state);
+            rhs.hash(state);
+        }
+        Refl { ty, tm } => {
+            ty.hash(state);
+            tm.hash(state);
+        }
+        And { a, b } | Or { a, b } => {
+            a.hash(state);
+            b.hash(state);
+        }
+        AndIntro { a, b, left, right } => {
+            a.hash(state);
+            b.hash(state);
+            left.hash(state);
+            right.hash(state);
+        }
+        AndElimLeft { a, b, p }
+        | AndElimRight { a, b, p }
+        | OrIntroLeft { a, b, p }
+        | OrIntroRight { a, b, p } => {
+            a.hash(state);
+            b.hash(state);
+            p.hash(state);
+        }
+        OrElim { a, b, c, f, g, p } => {
+            a.hash(state);
+            b.hash(state);
+            c.hash(state);
+            f.hash(state);
+            g.hash(state);
+            p.hash(state);
+        }
+        Fin(n) => n.hash(state),
+        Hole(i) => i.hash(state),
+        Const(p) => p.hash(state),
+    }
+}
+
+impl Drop for Term {
+    fn drop(&mut self) {
+        // Unlink a uniquely owned `Succ` chain one layer at a time, so dropping a
+        // large numeral does not recurse once per layer. Shared layers are left
+        // to their other owners.
+        if let Term::Succ(inner) = self {
+            let mut next = std::mem::replace(inner, shared_zero());
+            while let Ok(mut layer) = Rc::try_unwrap(next) {
+                match &mut layer {
+                    Term::Succ(inner) => next = std::mem::replace(inner, shared_zero()),
+                    _ => break,
+                }
+            }
+        }
     }
 }

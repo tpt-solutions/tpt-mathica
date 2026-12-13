@@ -20,7 +20,14 @@ pub fn infer(ctx: &Context, t: &RcTerm) -> Result<RcTerm, KernelError> {
         Nat => Ok(Term::sort(Level::zero())),
         Zero => Ok(Rc::new(Nat)),
         Succ(x) => {
-            let xt = infer(ctx, x)?;
+            // A layer has type `Nat` exactly when its argument does, so a numeral
+            // chain needs only its base checked. Walking it avoids one stack frame
+            // per layer.
+            let mut base: &RcTerm = x;
+            while let Succ(inner) = base.as_ref() {
+                base = inner;
+            }
+            let xt = infer(ctx, base)?;
             if def_eq(&xt, &Rc::new(Nat)) {
                 Ok(Rc::new(Nat))
             } else {
