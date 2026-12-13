@@ -5,6 +5,10 @@ pub enum BinOp {
     Add,
     Sub,
     Mul,
+    /// Natural division (Lean semantics: `n / 0 = 0`).
+    Div,
+    /// Natural remainder (Lean semantics: `n % 0 = n`).
+    Mod,
     Gt,
     Ge,
     Lt,
@@ -73,6 +77,8 @@ impl std::fmt::Display for BinOp {
             BinOp::Add => "+",
             BinOp::Sub => "-",
             BinOp::Mul => "*",
+            BinOp::Div => "/",
+            BinOp::Mod => "%",
             BinOp::Gt => ">",
             BinOp::Ge => ">=",
             BinOp::Lt => "<",

@@ -38,6 +38,8 @@ enum Tok {
     Add,
     Sub,
     Mul,
+    Div,
+    Mod,
     And,
     Or,
     Not,
@@ -90,6 +92,8 @@ impl<'a> Lexer<'a> {
                 '=' => { self.next_char(); out.push(Tok::Eq); }
                 '+' => { self.next_char(); out.push(Tok::Add); }
                 '*' => { self.next_char(); out.push(Tok::Mul); }
+                '/' => { self.next_char(); out.push(Tok::Div); }
+                '%' => { self.next_char(); out.push(Tok::Mod); }
                 '-' => {
                     self.next_char();
                     if self.peek_char() == Some('>') {
@@ -309,10 +313,16 @@ impl Parser {
 
     fn parse_term(&mut self) -> Result<Exp, LeanTranslateError> {
         let mut left = self.parse_app()?;
-        while self.peek() == Some(&Tok::Mul) {
+        loop {
+            let op = match self.peek() {
+                Some(Tok::Mul) => BinOp::Mul,
+                Some(Tok::Div) => BinOp::Div,
+                Some(Tok::Mod) => BinOp::Mod,
+                _ => break,
+            };
             self.eat();
             let right = self.parse_app()?;
-            left = Exp::Bin(BinOp::Mul, Box::new(left), Box::new(right));
+            left = Exp::Bin(op, Box::new(left), Box::new(right));
         }
         Ok(left)
     }
@@ -388,6 +398,8 @@ impl Parser {
                 "Nat.add" | "HAdd.hAdd" => Some(BinOp::Add),
                 "Nat.mul" | "HMul.hMul" => Some(BinOp::Mul),
                 "Nat.sub" => Some(BinOp::Sub),
+                "Nat.div" | "HDiv.hDiv" => Some(BinOp::Div),
+                "Nat.mod" | "HMod.hMod" => Some(BinOp::Mod),
                 _ => None,
             };
             if let Some(op) = op {

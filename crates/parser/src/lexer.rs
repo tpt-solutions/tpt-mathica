@@ -24,6 +24,8 @@ pub enum Tok {
     Add,
     Sub,
     Mul,
+    Div,
+    Mod,
     LParen,
     RParen,
     Colon,    // :
@@ -118,6 +120,14 @@ pub fn tokenize(src: &str) -> Result<Vec<Tok>, String> {
                 toks.push(Tok::Mul);
                 i += 1;
             }
+            '/' => {
+                toks.push(Tok::Div);
+                i += 1;
+            }
+            '%' => {
+                toks.push(Tok::Mod);
+                i += 1;
+            }
             '>' => {
                 toks.push(Tok::Gt);
                 i += 1;
@@ -132,7 +142,7 @@ pub fn tokenize(src: &str) -> Result<Vec<Tok>, String> {
             }
             _ => {}
         }
-        if matches!(c, '(' | ')' | ':' | ',' | '+' | '-' | '*' | '>' | '<' | '=') {
+        if matches!(c, '(' | ')' | ':' | ',' | '+' | '-' | '*' | '/' | '%' | '>' | '<' | '=') {
             continue;
         }
         // numbers
@@ -157,7 +167,7 @@ pub fn tokenize(src: &str) -> Result<Vec<Tok>, String> {
                 "Type" => Tok::Type,
                 "nat" => Tok::Nat,
                 "bool" => Tok::Bool,
-                "fin" => Tok::Fin,
+                "fin" | "Fin" => Tok::Fin,
                 "true" => Tok::True,
                 "false" => Tok::False,
                 "forall" => Tok::Forall,

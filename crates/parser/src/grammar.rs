@@ -169,9 +169,18 @@ impl Parser {
 
     fn mul(&mut self) -> Result<Exp, String> {
         let mut left = self.app()?;
-        while self.eat(&Tok::Mul) {
+        loop {
+            let op = if self.eat(&Tok::Mul) {
+                BinOp::Mul
+            } else if self.eat(&Tok::Div) {
+                BinOp::Div
+            } else if self.eat(&Tok::Mod) {
+                BinOp::Mod
+            } else {
+                break;
+            };
             let right = self.app()?;
-            left = Exp::Bin(BinOp::Mul, Box::new(left), Box::new(right));
+            left = Exp::Bin(op, Box::new(left), Box::new(right));
         }
         Ok(left)
     }
