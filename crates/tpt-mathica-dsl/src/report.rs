@@ -9,8 +9,7 @@ use tpt_mathica_kernel::Provenance;
 
 use crate::{logic, Spec};
 
-/// A rendered report, and whether any property failed or the puzzle had no
-/// solution to report.
+/// A rendered report, and whether a property failed or two rules conflict.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StressText {
     pub text: String,
@@ -21,6 +20,7 @@ pub struct StressText {
 /// their solutions listed. Other specs report rule findings, then each property.
 pub fn stress_text(spec: &Spec, opts: &StressOpts) -> Result<StressText, String> {
     let mut out = String::new();
+    let mut failed = false;
 
     if spec.solve {
         let sols = logic::solve(spec)?;
@@ -42,7 +42,6 @@ pub fn stress_text(spec: &Spec, opts: &StressOpts) -> Result<StressText, String>
         return Ok(StressText { text: out, failed: false });
     }
 
-    let mut failed = false;
     if !spec.rules.is_empty() {
         out.push_str("rules:\n");
         let findings = analyze_rules(&spec.vars, &spec.rules, opts).map_err(|e| e.to_string())?;
@@ -50,6 +49,11 @@ pub fn stress_text(spec: &Spec, opts: &StressOpts) -> Result<StressText, String>
             out.push_str("  no conflicts, gaps, or dead rules\n");
         } else {
             for f in &findings {
+                // Two rules that disagree on the same input are a failure in
+                // their own right: the spec has no single value there.
+                if matches!(f, RuleFinding::Conflict { .. }) {
+                    failed = true;
+                }
                 out.push_str(&format!("  {}\n", describe_finding(f)));
             }
         }

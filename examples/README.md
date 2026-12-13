@@ -21,6 +21,15 @@ against its stated value.
 | `discount.econ` | `tpt-mathica stress examples/discount.econ --domain econ` | `no_overcharge` fails with a minimal witness; two rules conflict |
 | `discount.econ` | `tpt-mathica dsl examples/discount.econ` | the rules, printed back in normalised form |
 
+## Domain packs (`econ`)
+
+Tax brackets, unit conversion and shift pay, each with a correct file and a buggy twin. See [packs/README.md](packs/README.md).
+
+```
+tpt-mathica stress examples/packs/tax_brackets_buggy.econ   # exit 1: rules conflict at income = 10000
+tpt-mathica stress examples/packs/unit_conversion_buggy.econ # exit 1: [FAILS] never_overstates at cm = 1
+```
+
 ## Knights and knaves (`logic`)
 
 | File | Command | Expected |

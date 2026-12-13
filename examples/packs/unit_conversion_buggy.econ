@@ -1,0 +1,7 @@
+-- Rounds up instead of down, so the converted length can exceed the true one.
+var cm : nat
+
+rule convert : cm >= 0 => inches = (cm * 100 + 253) / 254
+
+property never_overstates : inches * 254 <= cm * 100
+property close_to_exact : cm * 100 < (inches + 1) * 254

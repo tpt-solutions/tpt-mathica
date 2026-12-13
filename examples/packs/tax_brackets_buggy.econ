@@ -1,0 +1,10 @@
+-- Same schedule, but the middle bracket forgot to subtract the 10000 threshold,
+-- and its guard overlaps the bottom bracket at exactly 10000. The two rules
+-- disagree there, which the rules check reports as a conflict.
+var income : nat
+
+rule none : income <= 10000 => tax = 0
+rule mid : income >= 10000 and income <= 40000 => tax = income * 20 / 100
+rule top : income > 40000 => tax = 6000 + (income - 40000) * 40 / 100
+
+property tax_within_income : tax <= income

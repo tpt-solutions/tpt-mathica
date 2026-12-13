@@ -1,0 +1,8 @@
+-- Centimetres to inches, rounded down (1 inch = 2.54 cm). Each property is a
+-- statement about the rounding, not about the constant.
+var cm : nat
+
+rule convert : cm >= 0 => inches = cm * 100 / 254
+
+property never_overstates : inches * 254 <= cm * 100
+property close_to_exact : cm * 100 < (inches + 1) * 254

@@ -1,0 +1,10 @@
+-- Scheduling: pay for a shift of `hours` (whole hours). Hours above 8 are
+-- overtime. The base rate is 2 per hour, and overtime hours are worth 3.
+var hours : nat
+
+rule regular : hours <= 8 => pay = hours * 2
+rule overtime : hours > 8 => pay = 16 + (hours - 8) * 3
+
+property pay_not_negative : pay >= 0
+property overtime_pays_at_most_triple : pay <= hours * 3
+property overtime_is_worth_it : hours <= 8 or pay > 16

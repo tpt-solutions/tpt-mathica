@@ -231,3 +231,48 @@ fn mutate_records_candidates_in_the_bank() {
     assert!(out.contains("forall n : nat, ((n + 0) = n)"), "{out}");
     assert!(out.contains("candidate(s) recorded"), "{out}");
 }
+
+// Domain packs (examples/packs): each correct pack holds, and each buggy twin
+// fails in the way its comment describes.
+
+#[test]
+fn pack_tax_brackets_holds() {
+    let o = run(&["stress", &example("examples/packs/tax_brackets.econ")]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    assert!(stdout(&o).contains("no conflicts, gaps, or dead rules"), "{}", stdout(&o));
+    assert!(stdout(&o).contains("[HOLDS]  tax_within_income"), "{}", stdout(&o));
+}
+
+#[test]
+fn pack_tax_brackets_buggy_reports_the_overlap_as_a_conflict() {
+    let o = run(&["stress", &example("examples/packs/tax_brackets_buggy.econ")]);
+    assert_eq!(o.status.code(), Some(1), "{}", stdout(&o));
+    assert!(
+        stdout(&o).contains("conflict: rules `none` and `mid` disagree on `tax` at income = 10000"),
+        "{}",
+        stdout(&o)
+    );
+}
+
+#[test]
+fn pack_unit_conversion_holds() {
+    let o = run(&["stress", &example("examples/packs/unit_conversion.econ")]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    assert!(stdout(&o).contains("[HOLDS]  never_overstates"), "{}", stdout(&o));
+    assert!(stdout(&o).contains("[HOLDS]  close_to_exact"), "{}", stdout(&o));
+}
+
+#[test]
+fn pack_unit_conversion_buggy_rounds_up_and_is_caught_at_one_centimetre() {
+    let o = run(&["stress", &example("examples/packs/unit_conversion_buggy.econ")]);
+    assert_eq!(o.status.code(), Some(1), "{}", stdout(&o));
+    assert!(stdout(&o).contains("[FAILS]  never_overstates at cm = 1"), "{}", stdout(&o));
+}
+
+#[test]
+fn pack_shift_pay_holds() {
+    let o = run(&["stress", &example("examples/packs/shift_pay.econ")]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    assert!(stdout(&o).contains("no conflicts, gaps, or dead rules"), "{}", stdout(&o));
+    assert!(stdout(&o).contains("[HOLDS]  overtime_is_worth_it"), "{}", stdout(&o));
+}
