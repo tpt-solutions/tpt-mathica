@@ -1,0 +1,51 @@
+{
+  "name": "tpt-mathica-vscode",
+  "displayName": "TPT Mathica",
+  "description": "Language support for TPT Mathica files: diagnostics, hover, goal views and proof repair, via tpt-mathica-lsp.",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "publisher": "tpt-solutions",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Programming Languages"],
+  "main": "./out/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "tpt-mathica",
+        "aliases": ["TPT Mathica", "tpt-mathica"],
+        "extensions": [".tpt"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "tpt-mathica",
+        "scopeName": "source.tpt-mathica",
+        "path": "./syntaxes/tpt-mathica.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "TPT Mathica",
+      "properties": {
+        "tpt-mathica.serverPath": {
+          "type": "string",
+          "default": "tpt-mathica-lsp",
+          "description": "Path to the tpt-mathica-lsp binary. Defaults to the name on PATH; set an absolute path if it is not on PATH."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.85.0",
+    "@types/node": "^20.11.0",
+    "typescript": "^5.4.0"
+  }
+}

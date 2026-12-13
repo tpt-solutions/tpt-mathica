@@ -1,0 +1,34 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "TPT Mathica",
+  "scopeName": "source.tpt-mathica",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#numbers" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [{ "name": "comment.line.double-dash.tpt-mathica", "match": "--.*$" }]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.declaration.tpt-mathica",
+          "match": "\\b(theorem|definition|conjecture|variables|claim|rule|property|var|person|let|def)\\b"
+        },
+        {
+          "name": "keyword.control.tpt-mathica",
+          "match": "\\b(forall|fun|refl|if|then|else|and|or|not|says|is|knave|knight)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [{ "name": "storage.type.tpt-mathica", "match": "\\b(nat|bool|Type|Fin)\\b" }]
+    },
+    "numbers": {
+      "patterns": [{ "name": "constant.numeric.tpt-mathica", "match": "\\b[0-9]+\\b" }]
+    }
+  }
+}
