@@ -167,8 +167,8 @@ on current source, not only by reading code. Test suite not re-run for this list
   - Status: not done.
 - [x] Document the two input formats: the challenge format (`variables:` / `claim:`) and the declaration format (`theorem` / `definition`). Add `docs/grammar.md` with one worked example each. Remove or correct the `.decl` extension the CLI README mentions, which nothing uses.
   - Status: done. `docs/grammar.md`. The CLI README is updated to match the commands, and the stale `.decl` mention is gone.
-- [ ] Improve error messages: `fun n => body` fails with `expected Colon, found Eq`, because the grammar requires `fun n : T, body`. Report the expected form, and add line and column to declaration parse errors, as the DSL already does.
-  - Status: partial. The `=>` slip now gets a hint. Line and column for declaration parse errors are still open.
+- [x] Improve error messages: `fun n => body` fails with `expected Colon, found Eq`, because the grammar requires `fun n : T, body`. Report the expected form, and add line and column to declaration parse errors, as the DSL already does.
+  - Status: done. The `=>` slip gets a hint, and declaration parse errors and lexer errors report line and column (tests in `crates/tpt-mathica-parser/tests/positions.rs`).
 - [x] Make `--help` complete: list `bridge --timeout MS`, which the CLI README documents but the help text omits, and show exit codes in `--help`.
 - [ ] Make CLI output consistent: pick one style for verdict lines across `check`, `challenge`, `mutate`, `stress` and `conjecture`.
   - Status: partial. `mutate` and `challenge` share the bounded vocabulary. The remaining commands are not yet aligned.
