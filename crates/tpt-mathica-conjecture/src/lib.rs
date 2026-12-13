@@ -101,11 +101,31 @@ pub fn run(seed: &Exp, bound: u64) -> Report {
     };
     candidates.push(classify(&original, bound));
     for m in mutate(seed) {
-        candidates.push(classify(&m, bound));
+        // A mutant that is a bare arithmetic term (`(n * 1)`) states no claim,
+        // so it is not a conjecture and is not classified or recorded.
+        if is_proposition(&m.expr) {
+            candidates.push(classify(&m, bound));
+        }
     }
     Report {
         seed: seed.clone(),
         candidates,
+    }
+}
+
+/// Whether an expression states a claim. Relations, logical connectives,
+/// quantifiers and the Boolean constants do. Numerals and arithmetic do not.
+/// Variables and applications are kept: they may be Boolean-valued, and if they
+/// are not, elaboration rejects them and they are reported `Unknown`.
+pub fn is_proposition(e: &Exp) -> bool {
+    use tpt_mathica_parser::ast::BinOp;
+    match e {
+        Exp::Bin(op, _, _) => matches!(
+            op,
+            BinOp::Eq | BinOp::Gt | BinOp::Ge | BinOp::Lt | BinOp::Le
+        ),
+        Exp::Num(_) | Exp::Type | Exp::Nat | Exp::Bool | Exp::Fin(_) | Exp::Fun(..) => false,
+        _ => true,
     }
 }
 
@@ -163,6 +183,27 @@ fn classify(m: &Mutant, bound: u64) -> Candidate {
 mod tests {
     use super::*;
     use tpt_mathica_parser::parse_expr;
+
+    #[test]
+    fn arithmetic_mutants_are_not_candidates() {
+        // `n * 1` is a mutant of the seed's right side, but it is a term, not a claim.
+        let seed = parse_expr("forall n : nat, n * 1 = n").unwrap();
+        let report = run(&seed, 20);
+        assert!(report.candidates.len() > 1, "expected some mutants");
+        for c in &report.candidates {
+            assert!(is_proposition(&c.expr), "not a proposition: {}", c.expr);
+        }
+    }
+
+    #[test]
+    fn proposition_shapes() {
+        for src in ["n = m", "n < 3", "true", "not (n = m)", "forall n : nat, n = n"] {
+            assert!(is_proposition(&parse_expr(src).unwrap()), "{src}");
+        }
+        for src in ["n * 1", "n + 0", "3"] {
+            assert!(!is_proposition(&parse_expr(src).unwrap()), "{src}");
+        }
+    }
 
     #[test]
     fn classifies_seed_with_counterexample() {
