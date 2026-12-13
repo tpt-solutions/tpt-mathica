@@ -1,7 +1,7 @@
 //! Recursive-descent parser over the token stream produced by the lexer.
 
 use crate::ast::*;
-use crate::lexer::{tokenize, Tok};
+use crate::lexer::{line_col, tokenize, tokenize_spanned, Tok};
 
 struct Parser {
     toks: Vec<Tok>,
@@ -264,10 +264,16 @@ impl Parser {
     }
 }
 
+/// Parse a file of declarations. Errors give the line and column of the token where
+/// parsing failed.
 pub fn parse_decls(input: &str) -> Result<Vec<Decl>, String> {
-    let toks = tokenize(input)?;
+    let (toks, spans) = tokenize_spanned(input)?;
     let mut p = Parser { toks, pos: 0 };
-    p.decls()
+    p.decls().map_err(|msg| {
+        let at = spans.get(p.pos).copied().unwrap_or_else(|| input.chars().count());
+        let (line, col) = line_col(input, at);
+        format!("line {line}, column {col}: {msg}")
+    })
 }
 
 pub fn parse_expr(input: &str) -> Result<Exp, String> {

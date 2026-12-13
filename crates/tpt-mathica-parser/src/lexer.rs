@@ -37,16 +37,31 @@ pub enum Tok {
     EOF,
 }
 
+/// Tokenize `src`. Equivalent to `tokenize_spanned` without the positions.
 pub fn tokenize(src: &str) -> Result<Vec<Tok>, String> {
+    tokenize_spanned(src).map(|(toks, _)| toks)
+}
+
+/// Tokenize `src`, also returning the character offset where each token starts.
+/// The final EOF token gets the offset of the end of input.
+pub fn tokenize_spanned(src: &str) -> Result<(Vec<Tok>, Vec<usize>), String> {
     let chars: Vec<char> = src.chars().collect();
     let mut i = 0;
     let n = chars.len();
     let mut toks = Vec::new();
+    let mut spans: Vec<usize> = Vec::new();
+    // Offset where the iteration that is running started. Tokens pushed during an
+    // iteration are backfilled with this offset at the start of the next one.
+    let mut span_start = 0usize;
 
     let is_ident_start = |c: char| c.is_alphabetic() || c == '_';
     let is_ident_cont = |c: char| c.is_alphanumeric() || c == '_' || c == '\'';
 
     while i < n {
+        while spans.len() < toks.len() {
+            spans.push(span_start);
+        }
+        span_start = i;
         let c = chars[i];
         // whitespace
         if c.is_whitespace() {
@@ -183,8 +198,31 @@ pub fn tokenize(src: &str) -> Result<Vec<Tok>, String> {
             toks.push(tok);
             continue;
         }
-        return Err(format!("unexpected character '{c}' at position {i}"));
+        let (line, col) = line_col(src, i);
+        return Err(format!("line {line}, column {col}: unexpected character '{c}'"));
+    }
+    while spans.len() < toks.len() {
+        spans.push(span_start);
     }
     toks.push(Tok::EOF);
-    Ok(toks)
+    spans.push(n);
+    Ok((toks, spans))
+}
+
+/// One-based line and column of the character at `index` in `src`.
+pub fn line_col(src: &str, index: usize) -> (usize, usize) {
+    let mut line = 1;
+    let mut col = 1;
+    for (i, c) in src.chars().enumerate() {
+        if i == index {
+            break;
+        }
+        if c == '\n' {
+            line += 1;
+            col = 1;
+        } else {
+            col += 1;
+        }
+    }
+    (line, col)
 }
