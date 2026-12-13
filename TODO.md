@@ -200,8 +200,12 @@ on current source, not only by reading code. Test suite not re-run for this list
   - Status: done. `.github/workflows/release.yml`. Not run here. Triggered by `v*` tags.
 
 ### 13g. Innovative directions (exploratory, not committed)
-- [ ] Browser playground: compile the pure-Rust DSL, stress and kernel crates to WASM, so people can try the tool without installing it. `CommandExec` is excluded from the WASM build.
+- [x] Browser playground: compile the pure-Rust DSL, stress and kernel crates to WASM, so people can try the tool without installing it. `CommandExec` is excluded from the WASM build.
+  - Status: built and exercised, not yet opened in a real browser. `crates/tpt-mathica-playground` is a `cdylib` with a C ABI, and the report text is shared with the CLI through `dsl::report::stress_text`. `playground/index.html` runs it, and its header gives the build and serve steps. Randomness comes from the host (`crypto.getRandomValues`), so the module has no wasm-bindgen imports. Node tests drive the exports directly. Tested: wasm32 build, native unit tests, and the page script's syntax. Not tested: the page in a browser, and a CI job for the wasm build.
 - [ ] CI gate for business rules: a GitHub Action that runs `stress` on pricing or discount rule files in pull requests and comments on any new counterexample.
-- [ ] Conjecture bank: store mutants and their verdict history in the database, so surviving conjectures form a browsable feed of candidate results.
-- [ ] Explain-why for disproofs: for each counterexample, show the minimal witness and the specific rule or property that fires, reusing the shrinking in `stress.rs`.
+  - Status: the gate runs. `.github/workflows/rules-gate.yml` stresses changed `.econ`, `.logic` and `.crypto` files on each PR and fails on a counterexample. Not done: the PR comment. It needs `pull-requests: write` permission, and it has not been run on GitHub.
+- [x] Conjecture bank: store mutants and their verdict history in the database, so surviving conjectures form a browsable feed of candidate results.
+  - Status: done. `mutate --db PATH` records each candidate with its verdict, and `bank list --db PATH` shows the history. Known gap: some mutants are not propositions (for example `(n * 1)`), and the bank does not filter them yet.
+- [x] Explain-why for disproofs: for each counterexample, show the minimal witness and the specific rule or property that fires, reusing the shrinking in `stress.rs`.
+  - Status: done. `stress` prints `why:` lines from `stress::explain_failure`: the rules that fire, their guards, and the claim's sides. The golden tests check the output.
 - [ ] More DSL domains as packs: unit conversion, tax brackets, scheduling. Each one ships with examples and a test file, which makes them useful templates.

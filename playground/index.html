@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TPT Mathica playground</title>
+<!--
+  Browser playground for the stress checker. Everything runs locally in the
+  page: the checker is the WebAssembly module built from
+  crates/tpt-mathica-playground.
+
+  Build and serve (from the repository root):
+    cargo build -p tpt-mathica-playground --target wasm32-unknown-unknown --release
+    cp target/wasm32-unknown-unknown/release/tpt_mathica_playground.wasm playground/
+    python -m http.server 8000 --directory playground
+  then open http://localhost:8000/
+
+  Results are sampled checks, not proofs. The page says so next to every result.
+-->
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { margin: 0; padding: 1rem 1.25rem; max-width: 60rem; margin-inline: auto; }
+  h1 { font-size: 1.35rem; margin: 0 0 .25rem; }
+  p.lede { margin: 0 0 1rem; opacity: .8; }
+  .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .5rem; }
+  select, button { font: inherit; padding: .3rem .6rem; }
+  textarea {
+    width: 100%; box-sizing: border-box; min-height: 16rem;
+    font: 0.9rem/1.4 ui-monospace, Consolas, monospace; padding: .6rem;
+  }
+  #out {
+    margin: .5rem 0 0; padding: .75rem; min-height: 6rem; white-space: pre-wrap;
+    font: 0.9rem/1.45 ui-monospace, Consolas, monospace;
+    border: 1px solid rgba(127,127,127,.4); border-radius: 6px;
+  }
+  .ok { color: #1a7f37; }
+  .fail { color: #cf222e; }
+  .err { color: #9a6700; }
+  .note { font-size: .85rem; opacity: .75; }
+</style>
+</head>
+<body>
+<h1>TPT Mathica playground</h1>
+<p class="lede">Write a spec, press <strong>Check</strong>. The stress checker runs in your browser and tries to find counterexamples to each property.</p>
+
+<div class="row">
+  <label for="example">Example</label>
+  <select id="example"></select>
+  <label for="dialect">Dialect</label>
+  <select id="dialect">
+    <option value="econ">econ (rules and properties)</option>
+    <option value="logic">logic (knights and knaves)</option>
+    <option value="crypto">crypto (definitions and properties)</option>
+  </select>
+  <button id="run" type="button" disabled>Check</button>
+  <span id="status" class="note">loading checker…</span>
+</div>
+
+<textarea id="src" spellcheck="false" aria-label="Spec source"></textarea>
+<pre id="out" aria-live="polite"></pre>
+<p class="note">Sampled results are not proofs: <em>[HOLDS]</em> means no counterexample was found within the input budget. A <em>[FAILS]</em> counterexample is checked by evaluation, not by the kernel.</p>
+
+<script>
+"use strict";
+
+const EXAMPLES = [
+  {
+    label: "Pricing rules (econ, one bug)",
+    dialect: "econ",
+    src: `-- Pricing rules for a small shop. Each rule sets \`discount\` when its guard holds.
+var qty, price : nat
+
+rule bulk : qty >= 10 => discount = 10
+rule vip : price > 500 => discount = 25
+
+property discount_bounded : discount <= 25
+property no_overcharge : discount <= price * qty
+`,
+  },
+  {
+    label: "Knights and knaves (logic)",
+    dialect: "logic",
+    src: `-- Knights tell the truth; knaves lie. A says "A is a knave or B is a knave".
+person A, B
+A says (A is knave) or (B is knave)
+B says A is knave
+`,
+  },
+  {
+    label: "Caesar cipher (crypto)",
+    dialect: "crypto",
+    src: `-- Toy Caesar cipher over a 26-letter alphabet.
+var m, k : nat
+
+def caesar(x, k) = (x + k) % 26
+def decrypt(x, k) = (x + 26 - k % 26) % 26
+def broken(x, k) = (x + k) % 26
+
+property roundtrip_letters : m < 26 -> decrypt (caesar m k) k = m
+property roundtrip_all : decrypt (caesar m k) k = m
+property bad_inverse : broken (caesar m k) k = m
+`,
+  },
+];
+
+const $ = (id) => document.getElementById(id);
+const srcBox = $("src"), dialectBox = $("dialect"), exampleBox = $("example");
+const out = $("out"), runBtn = $("run"), statusEl = $("status");
+
+EXAMPLES.forEach((ex, i) => {
+  const o = document.createElement("option");
+  o.value = String(i);
+  o.textContent = ex.label;
+  exampleBox.appendChild(o);
+});
+function loadExample(i) {
+  const ex = EXAMPLES[i];
+  srcBox.value = ex.src;
+  dialectBox.value = ex.dialect;
+  out.textContent = "";
+  out.className = "";
+}
+exampleBox.addEventListener("change", () => loadExample(Number(exampleBox.value)));
+loadExample(0);
+
+let wasm = null;
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+// The checker asks the host for random bytes (proptest's seeding). Browsers
+// cap a single getRandomValues call at 65536 bytes, so fill in chunks.
+function hostRandom(ptr, len) {
+  const view = new Uint8Array(wasm.memory.buffer, ptr, len);
+  for (let off = 0; off < len; off += 65536) {
+    crypto.getRandomValues(view.subarray(off, Math.min(off + 65536, len)));
+  }
+}
+
+// Run the checker on `src` in `dialect`. Returns { status, text }, where
+// status is 0 (holds), 1 (a property fails) or 2 (error, text is the message).
+function stress(dialect, src) {
+  const { memory, tm_alloc, tm_free, tm_stress } = wasm.exports;
+  const d = enc.encode(dialect), s = enc.encode(src);
+  const dp = tm_alloc(d.length), sp = tm_alloc(s.length);
+  new Uint8Array(memory.buffer, dp, d.length).set(d);
+  new Uint8Array(memory.buffer, sp, s.length).set(s);
+  const res = tm_stress(dp, d.length, sp, s.length);
+  tm_free(dp, d.length);
+  tm_free(sp, s.length);
+  const view = new DataView(memory.buffer);
+  const status = view.getUint8(res);
+  const len = view.getUint32(res + 1, true);
+  const text = dec.decode(new Uint8Array(memory.buffer, res + 5, len));
+  tm_free(res, 5 + len);
+  return { status, text };
+}
+
+function show(result) {
+  out.textContent = result.text;
+  out.className = result.status === 0 ? "ok" : result.status === 1 ? "fail" : "err";
+}
+
+runBtn.addEventListener("click", () => {
+  const t0 = performance.now();
+  try {
+    show(stress(dialectBox.value, srcBox.value));
+    statusEl.textContent = `done in ${Math.round(performance.now() - t0)} ms`;
+  } catch (err) {
+    out.className = "err";
+    out.textContent = String(err);
+    statusEl.textContent = "checker failed";
+  }
+});
+
+async function boot() {
+  try {
+    const response = await fetch("tpt_mathica_playground.wasm");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const bytes = await response.arrayBuffer();
+    const { instance } = await WebAssembly.instantiate(bytes, {
+      env: { tm_host_random: hostRandom },
+    });
+    wasm = instance;
+    runBtn.disabled = false;
+    statusEl.textContent = "ready";
+  } catch (err) {
+    statusEl.textContent =
+      "could not load tpt_mathica_playground.wasm (" + err.message + "). See the build steps in this file's header.";
+    statusEl.className = "err";
+  }
+}
+boot();
+</script>
+</body>
+</html>
