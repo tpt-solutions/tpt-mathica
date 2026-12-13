@@ -43,7 +43,7 @@ impl ObjectKind {
         }
     }
 
-    pub fn from_str(s: &str) -> Option<Self> {
+    pub fn from_name(s: &str) -> Option<Self> {
         match s {
             "definition" => Some(ObjectKind::Definition),
             "theorem" => Some(ObjectKind::Theorem),
@@ -73,7 +73,7 @@ impl ProofMethod {
         }
     }
 
-    pub fn from_str(s: &str) -> Option<Self> {
+    pub fn from_name(s: &str) -> Option<Self> {
         match s {
             "kernel" => Some(ProofMethod::Kernel),
             "atp" => Some(ProofMethod::Atp),
@@ -288,7 +288,7 @@ impl Db {
             Ok(Proof {
                 id: row.get(0)?,
                 object_id: row.get(1)?,
-                method: ProofMethod::from_str(&row.get::<_, String>(2)?)
+                method: ProofMethod::from_name(&row.get::<_, String>(2)?)
                     .unwrap_or(ProofMethod::Human),
                 proof_text: row.get(3)?,
                 status: row.get(4)?,
@@ -492,7 +492,7 @@ fn row_to_object(row: &rusqlite::Row) -> Result<Object, rusqlite::Error> {
     let kind: String = row.get(1)?;
     Ok(Object {
         id: row.get(0)?,
-        kind: ObjectKind::from_str(&kind).unwrap_or(ObjectKind::Theorem),
+        kind: ObjectKind::from_name(&kind).unwrap_or(ObjectKind::Theorem),
         name: row.get(2)?,
         statement: row.get(3)?,
         body: row.get(4)?,

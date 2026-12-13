@@ -383,7 +383,9 @@ fn target_of(effect: &Exp) -> Option<(&str, &Exp)> {
     }
 }
 
-fn peel(exp: &Exp) -> Result<(Vec<(String, VarTy)>, &Exp), String> {
+type Peeled<'a> = (Vec<(String, VarTy)>, &'a Exp);
+
+fn peel(exp: &Exp) -> Result<Peeled<'_>, String> {
     let mut vars = Vec::new();
     let mut cur = exp;
     while let Exp::Forall(x, ty, body) = cur {

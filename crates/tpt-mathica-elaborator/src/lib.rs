@@ -176,13 +176,16 @@ pub fn elaborate_with(defs: &[(String, RcTerm)], exp: &Exp) -> Result<RcTerm, St
     elab(&mut env, exp)
 }
 
+/// One entry per declaration: its name and the outcome of checking it.
+pub type CheckResults = Vec<(String, Result<(), String>)>;
+
 /// Type-check a whole program (sequence of declarations). Definitions are
 /// unfolded at their use sites, so a later declaration sees the bodies of the
 /// earlier definitions. This is the single source of truth used by both the
 /// CLI `check` command and the LSP server. Returns, for each declaration, its
 /// name paired with `Ok(())` or an error message. The outer `Result` is `Err`
 /// only when the source does not parse.
-pub fn check_program(src: &str) -> Result<Vec<(String, Result<(), String>)>, String> {
+pub fn check_program(src: &str) -> Result<CheckResults, String> {
     use tpt_mathica_kernel::normalize::def_eq;
     use tpt_mathica_kernel::{infer, Context};
 

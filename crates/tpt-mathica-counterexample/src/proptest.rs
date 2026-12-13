@@ -37,10 +37,12 @@ pub fn proptest_search(term: &RcTerm, cases: u32, seed: Option<u64>) -> SearchOu
     }
 
     let body = body.clone();
-    let mut config = Config::default();
-    config.cases = cases.max(1);
     // Do not write regression files during counterexample search.
-    config.failure_persistence = None;
+    let mut config = Config {
+        cases: cases.max(1),
+        failure_persistence: None,
+        ..Default::default()
+    };
     if let Some(s) = seed {
         config.rng_seed = RngSeed::Fixed(s);
     }

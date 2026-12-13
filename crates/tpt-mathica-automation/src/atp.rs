@@ -891,7 +891,6 @@ cnf(c_0_3, plain, (~p(c)), inference(rw, [status(thm)], [g])).
         match prove_atp(&term, &cfg) {
             AtpOutcome::Unavailable => {
                 eprintln!("skipped: no prover binary (set TPT_EPROVER or TPT_VAMPIRE, or install the WSL build)");
-                return;
             }
             v => assert_eq!(v, AtpOutcome::Proved),
         }

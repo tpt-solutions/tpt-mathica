@@ -246,14 +246,10 @@ pub fn normalize(t: &RcTerm) -> RcTerm {
             // spine iteratively, normalize only the base, then rebuild.
             let mut count: usize = 0;
             let mut cur = t.clone();
-            loop {
-                match cur.as_ref() {
-                    Succ(inner) => {
-                        count += 1;
-                        cur = inner.clone();
-                    }
-                    _ => break,
-                }
+            while let Succ(inner) = cur.as_ref() {
+                count += 1;
+                let next = inner.clone();
+                cur = next;
             }
             let base = normalize(&cur);
             let mut result = base;
