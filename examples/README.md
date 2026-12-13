@@ -47,6 +47,14 @@ On Windows use `python`, which is the Python launcher name that works there;
 on Linux and macOS use `python3`. (On Windows `python3` is often a Store alias
 that does not run, and it is reported as exit 3.)
 
+Python-free: the same pair is built as Rust examples, so no interpreter is needed.
+
+```sh
+cargo build -p tpt-mathica-cli --examples
+tpt-mathica bridge examples/discount.lean --fn net --exec target/debug/examples/discount_buggy --cases 500
+tpt-mathica bridge examples/discount.lean --fn net --exec target/debug/examples/discount_fixed --cases 500
+```
+
 The first run reports a `MISMATCH` with a minimal input, `qty = 2, price = 5`, where
 the spec gives 9 and the implementation gives 10 (exit 1). The second agrees on
 every compared input (exit 0). A missing interpreter is reported as a failure to

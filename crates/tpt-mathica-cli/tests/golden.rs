@@ -193,3 +193,26 @@ fn bridge_reports_the_intended_mismatch_and_the_fixed_version_agrees() {
     let good = run(&["bridge", &lean, "--fn", "net", "--exec", &fixed, "--cases", "500"]);
     assert_eq!(good.status.code(), Some(0), "{}{}", stdout(&good), stderr(&good));
 }
+
+/// Path to an example binary built alongside the tests (`target/<profile>/examples/`).
+fn built_example(name: &str) -> String {
+    let exe = std::env::current_exe().expect("test binary path");
+    let profile_dir = exe.parent().and_then(|p| p.parent()).expect("target profile dir");
+    let file = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
+    profile_dir.join("examples").join(file).to_string_lossy().into_owned()
+}
+
+#[test]
+fn bridge_without_python_agrees_and_disagrees_as_documented() {
+    // The Rust examples are built by `cargo test`. They need no interpreter.
+    let lean = example("examples/discount.lean");
+    let fixed = built_example("discount_fixed");
+    let buggy = built_example("discount_buggy");
+
+    let good = run(&["bridge", &lean, "--fn", "net", "--exec", &fixed, "--cases", "500"]);
+    assert_eq!(good.status.code(), Some(0), "{}{}", stdout(&good), stderr(&good));
+
+    let bad = run(&["bridge", &lean, "--fn", "net", "--exec", &buggy, "--cases", "500"]);
+    assert_eq!(bad.status.code(), Some(1), "{}{}", stdout(&bad), stderr(&bad));
+    assert!(stdout(&bad).contains("minimal input: qty = 2, price = 5"), "{}", stdout(&bad));
+}
