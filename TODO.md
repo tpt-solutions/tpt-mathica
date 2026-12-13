@@ -17,22 +17,23 @@ subprocess calls via SMT-LIB2 text rather than native bindings.
 - [x] `cli`: skeleton commands `tpt-mathica check <file>`, `tpt-mathica conjecture <expr>`
 
 ## Phase 2 — Counterexample Engine (C)
-- [ ] Bounded exhaustive enumeration over `Nat` / `Bool` / small finite types (spec §7.6)
-- [ ] `proptest`-based property search
-- [ ] Wire CLI to the "conjecture → counterexample → suggested repair" flow (spec §13)
+- [x] Bounded exhaustive enumeration over `Nat` / `Bool` / small finite types (spec §7.6)
+- [x] `proptest`-based property search
+  - NOTE: numerals are unary `Succ` chains, and derived `PartialEq`/`Drop` recurse once per level, so depth ~2000 overflows a default thread stack. `.cargo/config.toml` sets `RUST_MIN_STACK` to 64 MB for spawned threads, and the CLI and benchmarks run their work on a large-stack thread. Removing the recursion (iterative `PartialEq`/`Drop` or a numeric literal node) is still open.
+- [x] Wire CLI to the "conjecture → counterexample → suggested repair" flow (spec §13)
 
 ## Phase 3 — Automation Orchestrator (B)
-- [ ] `egg`-based equality saturation / simplification (spec §7.5)
+- [x] `egg`-based equality saturation / simplification (spec §7.5)
 - [ ] Subprocess-based ATP integration (Vampire/E, import TSTP output)
-- [ ] Deferred SMT: subprocess SMT-LIB2 to an external Z3 binary (not the `z3` crate) — revisit native bindings later
+  - NOTE: SZS verdicts are parsed; TSTP proof import is not implemented. E 3.0.03 is installed in WSL (Ubuntu-24.04, Debian package), but that build asserts in `sat_solver_init` on trivial problems, so no proof has run through it. E is pure FOF and rejects `$int` and `>`, so nat arithmetic obligations need an arithmetic-capable prover such as Vampire (TFF). The translator now guards nat quantifiers with `>= 0` and refuses nat subtraction (`$difference` does not truncate). Still open: a working prover binary, then TSTP import.
+- [x] Deferred SMT: subprocess SMT-LIB2 to an external Z3 binary (not the `z3` crate) — revisit native bindings later
+  - NOTE: exercised against Z3 5.3.1 (`automation` tests `z3_*`). Fixed two unsoundness issues found while doing this: nat quantifiers were translated over all Ints (now guarded by `>= 0`), and nat subtraction was plain integer subtraction (now truncated like the kernel). cvc5 1.5.0 is also wired (`SmtConfig::cvc5()`, needs `--produce-models`), and `cross_check` runs several solvers: it accepts a proof only when no solver disagrees, and reports a `Conflict` on a Proved/Disproved split.
 
 ## Phase 4 — Conjecture Engine
 - [x] Mutation rules: operator swaps, constant generalization, hypothesis add/remove (spec §7.7, §12 Phase 6)
 - [x] Wire mutations through Phase 2/3 prove/disprove loop
-  - NOTE: verification is blocked by a pre-existing kernel build break
-    (Phase 5 territory: `term.rs`/`typecheck.rs`/`normalize.rs`/`lib.rs`
-    are internally inconsistent — `def_eq` signature drift, missing
-    `mod equality`, `Fin` variant mismatch). Fix the kernel build first.
+  - NOTE (resolved): the kernel build now compiles and the workspace
+    `cargo check --all-targets` passes.
 
 ## Phase 5 — Trusted Kernel (A, incremental)
 - [x] Simple typed lambda calculus (`Var`, `Type`, `Pi`, `Lam`, `App`) — de Bruijn indices
@@ -43,9 +44,9 @@ subprocess calls via SMT-LIB2 text rather than native bindings.
 - [x] Universes
 
 ## Phase 6 — Tactic Layer
-- [ ] Proof state: `Goal`, `ProofState`, `Tactic` trait (spec §14)
-- [ ] `intro`, `exact`, `apply`, `assumption`
-- [ ] `rewrite`, `induction`, `cases`, `split`
+- [x] Proof state: `Goal`, `ProofState`, `Tactic` trait (spec §14)
+- [x] `intro`, `exact`, `apply`, `assumption`
+- [x] `rewrite`, `induction`, `cases`, `split`
 
 ## Phase 7 — "Challenge Existing Math" Mode
 - [x] Prove `A => C` / `A => ¬C` / find model of `A ∧ ¬C` (spec §8)
@@ -55,21 +56,54 @@ subprocess calls via SMT-LIB2 text rather than native bindings.
 - [x] Output categories: PROVED / DISPROVED / MISSING_ASSUMPTION / EDGE_CASE_FAILURE / AXIOM_DEPENDENT / INDEPENDENT / UNKNOWN
 
 ## Phase 8 — Small Math Library
-- [ ] `Nat`, `Bool`, `List`, `Fin`
-- [ ] `Eq`, `And`, `Or`, `Not`, `Exists`, `Forall`
-- [ ] `Group`, `Monoid`, `Ring`
+- [x] `Nat`, `Bool`, `List`, `Fin`
+- [x] `Eq`, `And`, `Or`, `Not`, `Exists`, `Forall`
+- [x] `Group`, `Monoid`, `Ring`
+  - NOTE: universes are cumulative and predicative (`Type l <: Type m` for `l <= m`, applied to argument checks); `Sigma` lives at `Type 1`. The structures are checked by `structures_are_types`.
 
 ## Phase 9 — LSP / DX Polish
-- [ ] `lsp` crate: diagnostics, hover, goal state display
-- [ ] Proof repair: detect broken proofs after definition changes, suggest fixes (spec §9.3)
+- [x] `lsp` crate: diagnostics, hover, goal state display
+  - NOTE: diagnostics and goal views are unit-tested. The hover handler compiles but has no direct test.
+- [x] Proof repair: detect broken proofs after definition changes, suggest fixes (spec §9.3)
+  - NOTE: theorem bodies are checked by the kernel (term-mode proofs: `fun`, `refl`, and expressions). Delta unfolding is implemented: the elaborator inlines definition bodies, so a changed definition breaks dependent proofs. Repair blames the changed definition transitively through the definitions a proof uses. Suggestions are not automatic repairs.
 
 ## Phase 10 — Lean Interop (optional)
 - [x] Export/import format for selected Mathlib lemmas
 - [x] Use Lean as external oracle for proof suggestions (still checked by kernel)
 
 ## Phase 11 — Benchmarks
-- [ ] Kernel checking speed / incremental rechecking latency
-- [ ] Counterexample discovery rate on false conjectures (target: <5s for 80% of small cases, spec §17)
-- [ ] Proof repair success rate after definition changes
+- [x] Kernel checking speed / incremental rechecking latency
+  - NOTE: `benchmarks` measures kernel check throughput (about 940k checks/s on `refl`), normalize throughput (about 11k/s on arithmetic), and the `[recheck]` section: whole-program recheck after one edit, 0.11ms at 10 definitions+theorems, 1.08ms at 50, 3.65ms at 100. There is no incremental cache: an edit rechecks the whole program, and latency grows faster than linearly because definitions are inlined. Caching per definition is still open. Unary numerals make normalization of large numbers slow.
+- [x] Counterexample discovery rate on false conjectures (target: <5s for 80% of small cases, spec §17)
+  - NOTE: on the 7-case battery (bound 50), 100% of false statements yield a counterexample, and no true statement does. Each case averages well under 5s.
+- [x] Proof repair success rate after definition changes
+  - NOTE: on a 5-case battery (`benchmarks`, `[repair]` section), 5/5 cases get the expected blame: a changed definition used by a proof, a changed definition used by nothing (no suggestion), a changed unrelated definition (no suggestion), and transitive blame through a derived definition. This is a small hand-built set, not a corpus.
 
-
+## Phase 12 — DSL Translator, Stress-Test Engine, Numeric Bridge
+- [x] Prerequisite: `Div` / `Mod` operators (Lean semantics: `n / 0 = 0`, `n % 0 = n`)
+  - [x] `parser`: `BinOp::Div`/`Mod`, lexer `/` `%`, grammar at `*` precedence
+  - [x] `lean_interop`: `/`, `%`, `Nat.div`, `Nat.mod`
+  - [x] `elaborator` + `kernel`: `Prim::Div`/`Mod` (type, arity, reduction). NOTE: covered by `elaborator` test `division_follows_lean_semantics` (kernel `refl` on `7 / 2`, `7 / 0`, `7 % 0`); no dedicated kernel unit test yet.
+  - [x] Update `conjecture` mutation rules and `automation` matches for the new operators. NOTE: SMT uses guarded `div`/`mod` (solver-tested); egg language keeps them; ATP leaves them unsupported (TPTP has no Lean-style division by zero).
+- [x] `counterexample`: native evaluator with overflow signal (`eval.rs`)
+  - NOTE: values are machine integers checked against a bit width (default 64), not `u128`. Overflow at that width is an error. Results are untrusted; the kernel remains the authority for small witnesses.
+- [x] `counterexample`: boundary-biased stress search, multi-variable (`stress.rs`)
+  - [x] Candidate generation from spec literals (`±1`, `2k`, powers of two and neighbours, `MAX`-adjacent, `Fin` edges)
+  - [x] Counterexample shrinking to a minimal witness
+  - [x] Rule analysis: conflict, gap, dead rule (`analyze_rules`). NOTE: "dead" means no witness in the budget, which is not a proof. Random sampling uses a deterministic xorshift, not `proptest`.
+  - [x] Report types: `Verdict` (Holds / Fails / Inconclusive) with overflow as a separate edge-case field, and `RuleFinding` for rule analysis
+- [x] `dsl` crate: shared core (`Spec`, `Defs` for `let` and `def`, `Dialect` trait, `DslError` with line/col)
+  - NOTE: `let NAME = ...` is used for definitions, since bare `NAME = ...` is ambiguous with rule targets. Rule targets are computed per input by the stress engine (no if-then-else in `Exp`).
+  - [x] `econ` dialect: vars, rules, properties (pricing/discount rules)
+  - [x] `logic` dialect: knights/knaves puzzles, solved by enumerating all `2^n` assignments with the native evaluator. NOTE: not solved through counterexample search, and capped at 20 persons.
+  - [x] `crypto` dialect: toy modular ciphers with roundtrip properties. Calls are juxtaposed (`decrypt (caesar m k) k`).
+- [x] `bridge` crate: Lean-style `def` parsing and `Executable` trait
+  - [x] `ClosureExec` (in-process Rust function) for library use and tests
+  - [x] `CommandExec` (external program over argv / stdout, with timeout). NOTE: one process per call, so it is slow for large case counts.
+  - [x] Differential testing with shrinking; reports mismatch and overflow-vs-wrap (spec overflow inputs are skipped and counted)
+  - NOTE: the planned "check a Lean theorem against the executable" mode is not implemented. Only `def`s are compared.
+- [x] CLI: `dsl`, `stress`, and `bridge` subcommands; extension-based dialect inference
+  - NOTE: the planned `--emit exp|lean` flag was dropped. `dsl` prints the closed conjectures instead.
+- [x] `examples/`: `discount.econ`, `knights.logic`, `caesar.crypto`, `discount.lean`, with `discount.py` (intentional bug) and `discount_fixed.py`
+- [ ] Verification: `cargo test --workspace` passes (127 tests). `cargo clippy --workspace --all-targets` not yet run. Existing benchmarks not yet re-run.
+- Scope limit: kernel numerals stay unary. Large-value checks use the native evaluator, which is untrusted and flagged as such in reports. Lean parsing stays best-effort with simple `def` support; no real Lean invocation in the bridge.
