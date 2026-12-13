@@ -102,7 +102,7 @@ impl std::fmt::Display for Exp {
             Exp::False => write!(f, "false"),
             Exp::Forall(x, t, b) => write!(f, "forall {x} : {t}, {b}"),
             Exp::Fun(x, t, b) => write!(f, "fun {x} : {t} => {b}"),
-            Exp::Arrow(a, b) => write!(f, "{a} -> {b}"),
+            Exp::Arrow(a, b) => write!(f, "({a} -> {b})"),
             Exp::App(a, b) => write!(f, "({a} {b})"),
             Exp::Bin(op, a, b) => write!(f, "({a} {op} {b})"),
             Exp::Not(a) => write!(f, "(not {a})"),

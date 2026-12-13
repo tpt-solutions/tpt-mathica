@@ -143,7 +143,11 @@ impl<'a> Lexer<'a> {
                         }
                     }
                     let end = self.chars.peek().map(|&(i, _)| i).unwrap_or(self.src.len());
-                    out.push(Tok::Ident(self.src[start..end].to_string()));
+                    // Lean 4 accepts the ASCII spelling `forall` as well as `∀`.
+                    match &self.src[start..end] {
+                        "forall" => out.push(Tok::Forall),
+                        word => out.push(Tok::Ident(word.to_string())),
+                    }
                 }
                 other => return Err(LeanTranslateError::UnexpectedChar(other)),
             }
@@ -447,7 +451,7 @@ mod tests {
     fn unicode_quant_and_arrow() {
         assert_eq!(
             roundtrip("∀ n, n > 0 → n * n >= n"),
-            "forall n : nat, (n > 0) -> ((n * n) >= n)"
+            "forall n : nat, ((n > 0) -> ((n * n) >= n))"
         );
     }
 
@@ -461,6 +465,14 @@ mod tests {
         assert_eq!(
             roundtrip("∀ n : Nat, (n + 1) * n = n * (n + 1)"),
             "forall n : nat, (((n + 1) * n) = (n * (n + 1)))"
+        );
+    }
+
+    #[test]
+    fn ascii_forall_is_accepted() {
+        assert_eq!(
+            roundtrip("forall n : Nat, n + 0 = n"),
+            "forall n : nat, ((n + 0) = n)"
         );
     }
 

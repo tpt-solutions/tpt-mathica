@@ -94,6 +94,12 @@ impl Parser {
             Tok::Forall | Tok::Fun => {
                 let k = self.next();
                 let x = self.ident()?;
+                // A common slip from Lean or Haskell: `fun x => body`.
+                if *self.peek() == Tok::Eq {
+                    return Err(
+                        "binders are written `fun x : T, body`; `=>` is not supported".to_string(),
+                    );
+                }
                 self.expect(&Tok::Colon)?;
                 let ty = self.expr()?;
                 self.expect(&Tok::Comma)?;

@@ -54,7 +54,9 @@ impl LeanLemmaSet {
     }
 
     pub fn from_json(s: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(s)
+        // Lean exports written on Windows often start with a UTF-8 byte-order mark,
+        // which serde_json rejects.
+        serde_json::from_str(s.trim_start_matches('\u{feff}'))
     }
 
     pub fn from_json_file(path: &Path) -> std::io::Result<LeanLemmaSet> {
