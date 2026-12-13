@@ -292,11 +292,214 @@ fn parse_szs(text: &str) -> AtpOutcome {
     AtpOutcome::Unknown
 }
 
+// ---------------------------------------------------------------------------
+// TSTP proof import
+// ---------------------------------------------------------------------------
+
+/// One statement of a TSTP derivation: `fof(name, role, formula, source).`
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TstpStep {
+    /// Language keyword: `fof`, `cnf`, `tff`, or `thf`.
+    pub language: String,
+    pub name: String,
+    pub role: String,
+    /// The formula text exactly as the prover printed it, without the
+    /// outer parentheses of the statement.
+    pub formula: String,
+    /// The source/info annotation, if the prover printed one.
+    pub source: Option<String>,
+}
+
+/// Parse every TSTP statement in `text`. Statements may span lines. Text that
+/// is not a statement (SZS comments, blank lines, prover banners) is skipped.
+///
+/// The parser only reads the derivation's shape: it does not check that the
+/// steps are valid. Acceptance is still the kernel's job.
+pub fn parse_tstp(text: &str) -> Vec<TstpStep> {
+    let mut steps = Vec::new();
+    let mut rest = text;
+    while let Some(start) = find_statement_start(rest) {
+        let slice = &rest[start..];
+        let Some(end) = statement_end(slice) else { break };
+        if let Some(step) = parse_statement(&slice[..end]) {
+            steps.push(step);
+        }
+        rest = &slice[end..];
+    }
+    steps
+}
+
+/// Byte offset of the next line-initial `fof(`, `cnf(`, `tff(`, or `thf(`.
+fn find_statement_start(text: &str) -> Option<usize> {
+    let mut offset = 0;
+    for line in text.split_inclusive('\n') {
+        let t = line.trim_start();
+        if ["fof(", "cnf(", "tff(", "thf("].iter().any(|k| t.starts_with(k)) {
+            return Some(offset + (line.len() - t.len()));
+        }
+        offset += line.len();
+    }
+    None
+}
+
+/// Byte offset just past the `).` that closes the statement starting at 0.
+/// Parentheses inside quoted strings are ignored.
+fn statement_end(s: &str) -> Option<usize> {
+    let mut depth = 0i32;
+    let mut in_quote = false;
+    let mut prev_escape = false;
+    let bytes = s.as_bytes();
+    for (i, &b) in bytes.iter().enumerate() {
+        if in_quote {
+            if prev_escape {
+                prev_escape = false;
+            } else if b == b'\\' {
+                prev_escape = true;
+            } else if b == b'\'' {
+                in_quote = false;
+            }
+            continue;
+        }
+        match b {
+            b'\'' => in_quote = true,
+            b'(' => depth += 1,
+            b')' => {
+                depth -= 1;
+                if depth == 0 {
+                    // Expect the terminating `.`, possibly after spaces.
+                    let tail = &s[i + 1..];
+                    let dot = tail.find('.')?;
+                    return Some(i + 1 + dot + 1);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Split `fof(name, role, formula, source).` into its parts.
+fn parse_statement(stmt: &str) -> Option<TstpStep> {
+    let open = stmt.find('(')?;
+    let language = stmt[..open].trim().to_string();
+    let inner_end = stmt.rfind(')')?;
+    let inner = &stmt[open + 1..inner_end];
+    // Top-level comma split (respecting parentheses and quotes).
+    let parts = split_top_level(inner);
+    if parts.len() < 3 {
+        return None;
+    }
+    Some(TstpStep {
+        language,
+        name: parts[0].trim().to_string(),
+        role: parts[1].trim().to_string(),
+        formula: parts[2].trim().to_string(),
+        source: parts.get(3).map(|s| s.trim().to_string()),
+    })
+}
+
+fn split_top_level(s: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    let mut depth = 0i32;
+    let mut in_quote = false;
+    let mut prev_escape = false;
+    let mut cur = String::new();
+    for ch in s.chars() {
+        if in_quote {
+            cur.push(ch);
+            if prev_escape {
+                prev_escape = false;
+            } else if ch == '\\' {
+                prev_escape = true;
+            } else if ch == '\'' {
+                in_quote = false;
+            }
+            continue;
+        }
+        match ch {
+            '\'' => {
+                in_quote = true;
+                cur.push(ch);
+            }
+            '(' | '[' => {
+                depth += 1;
+                cur.push(ch);
+            }
+            ')' | ']' => {
+                depth -= 1;
+                cur.push(ch);
+            }
+            ',' if depth == 0 => parts.push(std::mem::take(&mut cur)),
+            _ => cur.push(ch),
+        }
+    }
+    parts.push(cur);
+    parts
+}
+
+/// The steps between `% SZS output start ...` and `% SZS output end ...`, if
+/// the prover printed a proof. Returns all steps when no markers are present.
+pub fn proof_steps(text: &str) -> Vec<TstpStep> {
+    let body = match (text.find("SZS output start"), text.find("SZS output end")) {
+        (Some(a), Some(b)) if a < b => &text[a..b],
+        _ => text,
+    };
+    parse_tstp(body)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use elaborator::elaborate;
     use parser::parse_expr;
+
+    const E_STYLE_PROOF: &str = "\
+# SZS status Theorem
+# SZS output start CNFRefutation
+fof(a, axiom, ![X]: p(X), file('problem.p', a)).
+fof(g, negated_conjecture, ~p(c), file('problem.p', g)).
+cnf(c_0_2, plain, (p(X))).
+cnf(c_0_3, plain, (~p(c)), inference(rw, [status(thm)], [g])).
+# SZS output end CNFRefutation
+";
+
+    #[test]
+    fn szs_status_is_read_from_proof_output() {
+        assert_eq!(parse_szs(E_STYLE_PROOF), AtpOutcome::Proved);
+    }
+
+    #[test]
+    fn tstp_steps_are_extracted_in_order() {
+        let steps = proof_steps(E_STYLE_PROOF);
+        assert_eq!(steps.len(), 4);
+        assert_eq!(steps[0].language, "fof");
+        assert_eq!(steps[0].name, "a");
+        assert_eq!(steps[0].role, "axiom");
+        assert_eq!(steps[0].formula, "![X]: p(X)");
+        assert_eq!(steps[0].source.as_deref(), Some("file('problem.p', a)"));
+        assert_eq!(steps[2].language, "cnf");
+        assert_eq!(steps[2].formula, "(p(X))");
+        assert_eq!(steps[3].source.as_deref(), Some("inference(rw, [status(thm)], [g])"));
+    }
+
+    #[test]
+    fn multi_line_statement_and_quoted_parentheses_are_handled() {
+        let text = "fof(long, axiom,\n  ![X]: (p(X) => q(X)),\n  file('a (b).p', long)).\n";
+        let steps = parse_tstp(text);
+        assert_eq!(steps.len(), 1);
+        assert_eq!(steps[0].formula, "![X]: (p(X) => q(X))");
+        assert_eq!(steps[0].source.as_deref(), Some("file('a (b).p', long)"));
+    }
+
+    #[test]
+    fn non_statement_text_is_ignored() {
+        assert!(parse_tstp("% a comment\nSZS status Satisfiable\n").is_empty());
+    }
+
+    #[test]
+    fn truncated_statement_is_not_returned() {
+        assert!(parse_tstp("fof(a, axiom, p(c)").is_empty());
+    }
 
     fn tptp_of(src: &str) -> Option<String> {
         let e = parse_expr(src).unwrap();
