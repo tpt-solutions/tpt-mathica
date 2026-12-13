@@ -1,9 +1,10 @@
 name: Rules gate
 
 # Stress-tests every rule file (.econ, .logic, .crypto) that a pull request
-# changes. A failing property or rule conflict fails the job, and the log shows
-# the minimal counterexample. The examples in examples/ fail on purpose, so this
-# gate only looks at files the pull request touches.
+# changes. A failing property or rule conflict fails the job, the log shows the
+# minimal counterexample, and the pull request gets a comment with the report.
+# The examples in examples/ fail on purpose, so this gate only looks at files the
+# pull request touches.
 
 on:
   pull_request:
@@ -11,6 +12,10 @@ on:
       - "**/*.econ"
       - "**/*.logic"
       - "**/*.crypto"
+
+permissions:
+  contents: read
+  pull-requests: write
 
 jobs:
   stress:
@@ -24,8 +29,10 @@ jobs:
       - name: Build the CLI
         run: cargo build --release -p tpt-mathica-cli
       - name: Stress the changed rule files
+        id: stress
         env:
           BASE_REF: ${{ github.base_ref }}
+          COMMENT_FILE: ${{ runner.temp }}/rules-gate-comment.md
         run: |
           set -u
           git fetch --no-tags origin "$BASE_REF" --depth=1
@@ -35,12 +42,44 @@ jobs:
             exit 0
           fi
           status=0
+          : > "$COMMENT_FILE"
           for f in $files; do
+            out="$RUNNER_TEMP/stress-report.txt"
             echo "::group::stress $f"
-            if ! ./target/release/tpt-mathica stress "$f" --cases 2000; then
+            if ./target/release/tpt-mathica stress "$f" --cases 2000 > "$out" 2>&1; then
+              cat "$out"
+            else
+              cat "$out"
               echo "::error file=$f::stress found a failing property or rule conflict"
               status=1
+              {
+                echo "### \`$f\`"
+                echo
+                echo '```text'
+                cat "$out"
+                echo '```'
+                echo
+              } >> "$COMMENT_FILE"
             fi
             echo "::endgroup::"
           done
+          if [ "$status" -ne 0 ]; then
+            {
+              echo "## Rules gate: a rule file fails its checks"
+              echo
+              echo "The stress checker found a counterexample or a rule conflict. Results are sampled, not proofs. Reproduce with \`tpt-mathica stress <file>\`."
+              echo
+              cat "$COMMENT_FILE"
+            } > "$COMMENT_FILE.tmp" && mv "$COMMENT_FILE.tmp" "$COMMENT_FILE"
+          fi
           exit $status
+      - name: Comment on the pull request
+        # Fork pull requests get a read-only token, so only same-repository
+        # pull requests are commented on. The job still fails either way.
+        if: ${{ failure() && steps.stress.outcome == 'failure' && github.event.pull_request.head.repo.full_name == github.repository }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          COMMENT_FILE: ${{ runner.temp }}/rules-gate-comment.md
+        run: gh pr comment "$PR_NUMBER" --body-file "$COMMENT_FILE" --repo "$GITHUB_REPOSITORY"
