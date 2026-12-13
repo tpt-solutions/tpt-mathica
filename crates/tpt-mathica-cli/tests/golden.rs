@@ -206,7 +206,8 @@ fn built_example(name: &str) -> String {
 
 #[test]
 fn bridge_without_python_agrees_and_disagrees_as_documented() {
-    // The Rust examples are built by `cargo test`. They need no interpreter.
+    // The Rust examples need no interpreter. They are built by
+    // `cargo build -p tpt-mathica-cli --examples`, which CI runs before this test.
     let lean = example("examples/discount.lean");
     let fixed = built_example("discount_fixed");
     let buggy = built_example("discount_buggy");

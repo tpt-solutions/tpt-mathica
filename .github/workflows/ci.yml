@@ -30,6 +30,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # Golden tests run every command in examples/README.md and check exit codes.
+      # `--test golden` does not build the crate's examples, and the bridge test
+      # runs the discount_* example binaries, so build them first.
+      - name: Build CLI examples
+        run: cargo build -p tpt-mathica-cli --examples
       - name: Golden CLI tests
         run: cargo test -p tpt-mathica-cli --test golden
 
