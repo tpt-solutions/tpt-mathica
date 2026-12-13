@@ -1,13 +1,18 @@
 [package]
-name = "conjecture"
+name = "tpt-mathica-conjecture"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Conjecture engine: mutates a seed statement and classifies each mutant as provable, refuted or undecided."
+readme = "README.md"
+keywords = ["conjecture", "mutation-testing", "theorem-discovery", "automated-reasoning", "mathematics"]
+categories = ["science::math", "algorithms"]
 
 [dependencies]
-kernel.workspace = true
-parser.workspace = true
-counterexample.workspace = true
-automation.workspace = true
-elaborator.workspace = true
+tpt-mathica-kernel.workspace = true
+tpt-mathica-parser.workspace = true
+tpt-mathica-counterexample.workspace = true
+tpt-mathica-automation.workspace = true
+tpt-mathica-elaborator.workspace = true
 thiserror.workspace = true

@@ -1,11 +1,16 @@
 [package]
-name = "challenge"
+name = "tpt-mathica-challenge"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Challenge Existing Math mode: classifies a claim against its assumptions as proved, disproved, missing-assumption, edge-case or axiom-dependent."
+readme = "README.md"
+keywords = ["challenge", "counterexample", "assumptions", "verification", "mathematics"]
+categories = ["science::math", "algorithms"]
 
 [dependencies]
-kernel.workspace = true
-parser.workspace = true
-elaborator.workspace = true
+tpt-mathica-kernel.workspace = true
+tpt-mathica-parser.workspace = true
+tpt-mathica-elaborator.workspace = true
 thiserror.workspace = true

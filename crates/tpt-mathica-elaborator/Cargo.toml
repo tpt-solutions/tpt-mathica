@@ -1,10 +1,15 @@
 [package]
-name = "elaborator"
+name = "tpt-mathica-elaborator"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Elaborates surface syntax into kernel terms with de Bruijn indices, and checks declaration programs."
+readme = "README.md"
+keywords = ["elaboration", "de-bruijn", "type-checking", "theorem-prover", "mathematics"]
+categories = ["compilers", "science::math"]
 
 [dependencies]
-kernel.workspace = true
-parser.workspace = true
+tpt-mathica-kernel.workspace = true
+tpt-mathica-parser.workspace = true
 thiserror.workspace = true

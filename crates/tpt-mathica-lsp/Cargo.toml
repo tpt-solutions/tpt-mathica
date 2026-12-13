@@ -1,16 +1,21 @@
 ﻿[package]
-name = "lsp"
+name = "tpt-mathica-lsp"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Language Server Protocol backend for TPT Mathica: diagnostics, hover, goal views and proof-repair suggestions."
+readme = "README.md"
+keywords = ["lsp", "language-server", "ide", "diagnostics", "proof-repair"]
+categories = ["development-tools", "science::math"]
 
 [dependencies]
-kernel.workspace = true
-parser.workspace = true
-elaborator.workspace = true
-automation.workspace = true
-counterexample.workspace = true
-database.workspace = true
+tpt-mathica-kernel.workspace = true
+tpt-mathica-parser.workspace = true
+tpt-mathica-elaborator.workspace = true
+tpt-mathica-automation.workspace = true
+tpt-mathica-counterexample.workspace = true
+tpt-mathica-database.workspace = true
 serde.workspace = true
 tracing.workspace = true
 tower-lsp = "0.20"

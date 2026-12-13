@@ -1,12 +1,17 @@
 [package]
-name = "counterexample"
+name = "tpt-mathica-counterexample"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Counterexample engine: bounded exhaustive search, property-based testing, shrinking, repair suggestions and stress testing."
+readme = "README.md"
+keywords = ["counterexample", "property-testing", "bounded-search", "shrinking", "mathematics"]
+categories = ["science::math", "development-tools::testing"]
 
 [dependencies]
-kernel.workspace = true
-parser.workspace = true
-elaborator.workspace = true
+tpt-mathica-kernel.workspace = true
+tpt-mathica-parser.workspace = true
+tpt-mathica-elaborator.workspace = true
 thiserror.workspace = true
 proptest.workspace = true

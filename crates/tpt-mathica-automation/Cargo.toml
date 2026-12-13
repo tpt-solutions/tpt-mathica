@@ -1,13 +1,18 @@
 [package]
-name = "automation"
+name = "tpt-mathica-automation"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Proof automation for TPT Mathica: egg equality saturation, subprocess ATP (E, TSTP) and SMT-LIB2 solver integrations."
+readme = "README.md"
+keywords = ["automation", "smt", "tptp", "equality-saturation", "theorem-prover"]
+categories = ["science::math", "algorithms"]
 
 [dependencies]
-kernel.workspace = true
-parser.workspace = true
-elaborator.workspace = true
-tactics.workspace = true
+tpt-mathica-kernel.workspace = true
+tpt-mathica-parser.workspace = true
+tpt-mathica-elaborator.workspace = true
+tpt-mathica-tactics.workspace = true
 thiserror.workspace = true
 egg.workspace = true

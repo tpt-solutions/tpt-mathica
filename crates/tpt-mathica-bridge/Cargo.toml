@@ -1,11 +1,16 @@
 [package]
-name = "bridge"
+name = "tpt-mathica-bridge"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Differential testing between a Lean-style executable spec and real code, with boundary-biased inputs and shrinking."
+readme = "README.md"
+keywords = ["differential-testing", "specification", "lean", "oracle", "mathematics"]
+categories = ["development-tools::testing", "science::math"]
 
 [dependencies]
-parser.workspace = true
-counterexample.workspace = true
-lean_interop.workspace = true
+tpt-mathica-parser.workspace = true
+tpt-mathica-counterexample.workspace = true
+tpt-mathica-lean-interop.workspace = true
 thiserror.workspace = true

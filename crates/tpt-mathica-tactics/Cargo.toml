@@ -1,9 +1,14 @@
 [package]
-name = "tactics"
+name = "tpt-mathica-tactics"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Tactic layer for building kernel proofs interactively: proof state, goals, intro, exact, apply, rewrite, induction, cases."
+readme = "README.md"
+keywords = ["tactics", "proof-state", "theorem-prover", "interactive-proofs", "mathematics"]
+categories = ["science::math", "development-tools"]
 
 [dependencies]
-kernel.workspace = true
+tpt-mathica-kernel.workspace = true
 thiserror.workspace = true

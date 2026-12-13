@@ -1,8 +1,13 @@
 [package]
-name = "library"
+name = "tpt-mathica-library"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Small math library for TPT Mathica: Nat, Bool, List, Fin, logical connectives, and Monoid, Group and Ring structures as kernel terms."
+readme = "README.md"
+keywords = ["math-library", "algebra", "groups", "rings", "type-theory"]
+categories = ["science::math"]
 
 [dependencies]
-kernel = { path = "../kernel" }
+tpt-mathica-kernel = { path = "../tpt-mathica-kernel" }

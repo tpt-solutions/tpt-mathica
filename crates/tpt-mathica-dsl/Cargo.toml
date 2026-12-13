@@ -1,10 +1,15 @@
 [package]
-name = "dsl"
+name = "tpt-mathica-dsl"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Domain-specific language translator for economics, logic and cryptography specs, compiled to TPT Mathica surface syntax."
+readme = "README.md"
+keywords = ["dsl", "economics", "logic", "cryptography", "specification"]
+categories = ["parser-implementations", "science::math"]
 
 [dependencies]
-parser.workspace = true
-counterexample.workspace = true
+tpt-mathica-parser.workspace = true
+tpt-mathica-counterexample.workspace = true
 thiserror.workspace = true

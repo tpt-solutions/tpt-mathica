@@ -1,12 +1,17 @@
 [package]
-name = "lean_interop"
+name = "tpt-mathica-lean-interop"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Lean 4 interop for TPT Mathica: lemma import/export format, Lean as an external proof oracle, and a Lean-to-surface translator."
+readme = "README.md"
+keywords = ["lean", "lean4", "mathlib", "interop", "proof-assistant"]
+categories = ["science::math", "parser-implementations"]
 
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
-parser.workspace = true
+tpt-mathica-parser.workspace = true

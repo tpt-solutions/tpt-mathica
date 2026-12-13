@@ -1,8 +1,13 @@
 [package]
-name = "parser"
+name = "tpt-mathica-parser"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Lexer and parser for the TPT Mathica surface syntax (conjecture, theorem and definition declarations)."
+readme = "README.md"
+keywords = ["parser", "lexer", "ast", "theorem-prover", "mathematics"]
+categories = ["parser-implementations", "science::math"]
 
 [dependencies]
 thiserror.workspace = true

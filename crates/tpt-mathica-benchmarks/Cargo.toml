@@ -1,17 +1,22 @@
 [package]
-name = "benchmarks"
+name = "tpt-mathica-benchmarks"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Timing harness for the TPT Mathica kernel, normalizer and counterexample engine (spec section 17)."
+readme = "README.md"
+keywords = ["benchmark", "performance", "timing", "kernel", "mathematics"]
+categories = ["development-tools::profiling", "science::math"]
 
 [dependencies]
-kernel.workspace = true
-parser.workspace = true
-elaborator.workspace = true
-counterexample.workspace = true
-automation.workspace = true
-challenge.workspace = true
-lsp = { path = "../lsp" }
+tpt-mathica-kernel.workspace = true
+tpt-mathica-parser.workspace = true
+tpt-mathica-elaborator.workspace = true
+tpt-mathica-counterexample.workspace = true
+tpt-mathica-automation.workspace = true
+tpt-mathica-challenge.workspace = true
+tpt-mathica-lsp = { path = "../tpt-mathica-lsp" }
 
 [[bin]]
 name = "benchmarks"
