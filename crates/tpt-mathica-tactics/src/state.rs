@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use kernel::{Context, Prim, RcTerm};
+use tpt_mathica_kernel::{Context, Prim, RcTerm};
 
 use crate::named::Named;
 
@@ -281,7 +281,7 @@ pub(crate) fn check_proof(goal: &Goal, proof: &Named) -> Result<(), String> {
     let mut env: Vec<String> = goal.context.iter().map(|(n, _)| n.clone()).collect();
     let target_k = crate::named::to_kernel(&goal.target, &mut env);
     let proof_k = crate::named::to_kernel(proof, &mut env);
-    kernel::check(&ctx, &proof_k, &target_k).map_err(|e| e.to_string())
+    tpt_mathica_kernel::check(&ctx, &proof_k, &target_k).map_err(|e| e.to_string())
 }
 
 // ---------------------------------------------------------------------------
@@ -290,8 +290,8 @@ pub(crate) fn check_proof(goal: &Goal, proof: &Named) -> Result<(), String> {
 // `split`.
 // ---------------------------------------------------------------------------
 
-use kernel::normalize::{def_eq, whnf};
-use kernel::{infer, Term};
+use tpt_mathica_kernel::normalize::{def_eq, whnf};
+use tpt_mathica_kernel::{infer, Term};
 
 use crate::named::{from_kernel, named_def_eq, replace, subst_name, to_kernel};
 
@@ -398,7 +398,7 @@ impl ProofState {
         let target_k = to_kernel(&goal.target, &mut env);
         // `body` sits under the function's binder, so its free variables are one
         // higher than in the goal's context: lower them before comparing.
-        let body_outer = kernel::normalize::shift(&body, -1, 0);
+        let body_outer = tpt_mathica_kernel::normalize::shift(&body, -1, 0);
         if !def_eq(&body_outer, &target_k) {
             return TacticResult::Failure(
                 "apply: function result type does not match the goal".into(),
@@ -708,8 +708,8 @@ impl Tactic for Rewrite {
 
 #[cfg(test)]
 mod tests {
-    use kernel::{check, Context};
-    use kernel::term::RcTerm;
+    use tpt_mathica_kernel::{check, Context};
+    use tpt_mathica_kernel::term::RcTerm;
 
     use crate::named::{to_kernel, Named};
     use crate::state::{

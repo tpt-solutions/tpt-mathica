@@ -26,6 +26,6 @@ pub use translate::{lean_to_exp, LeanTranslateError};
 
 /// Translate a Lean statement to a surface `Exp`, if the supported subset
 /// (quantifiers, implication, equality, arithmetic, connectives) is used.
-pub fn try_surface(stmt: &str) -> Option<parser::ast::Exp> {
+pub fn try_surface(stmt: &str) -> Option<tpt_mathica_parser::ast::Exp> {
     lean_to_exp(stmt).ok()
 }

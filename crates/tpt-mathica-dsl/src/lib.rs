@@ -1,5 +1,5 @@
 //! DSL translator: small domain-specific languages compiled to the surface
-//! syntax (`parser::Exp`) that the counterexample engine and the kernel
+//! syntax (`tpt_mathica_parser::Exp`) that the counterexample engine and the kernel
 //! already understand.
 //!
 //! Every dialect shares one line-oriented core:
@@ -23,9 +23,9 @@ pub mod logic;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 
-use counterexample::{RuleSpec, VarTy};
-use parser::ast::{BinOp, Exp};
-use parser::parse_expr;
+use tpt_mathica_counterexample::{RuleSpec, VarTy};
+use tpt_mathica_parser::ast::{BinOp, Exp};
+use tpt_mathica_parser::parse_expr;
 
 /// A translation error with a 1-based source location.
 #[derive(Debug, Clone, PartialEq, Eq)]

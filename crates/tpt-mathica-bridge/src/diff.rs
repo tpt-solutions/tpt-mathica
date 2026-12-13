@@ -1,8 +1,8 @@
 //! Differential testing: evaluate the spec and the implementation on the same
 //! inputs, then shrink any disagreement.
 
-use counterexample::stress::{domain, enumerate, literals, shrink, StressOpts, VarTy};
-use counterexample::{eval, Assignment, Env, EvalError, Val};
+use tpt_mathica_counterexample::stress::{domain, enumerate, literals, shrink, StressOpts, VarTy};
+use tpt_mathica_counterexample::{eval, Assignment, Env, EvalError, Val};
 
 use crate::exec::Executable;
 use crate::spec::SpecFn;

@@ -15,7 +15,7 @@ use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use kernel::term::{Prim, RcTerm, Term};
+use tpt_mathica_kernel::term::{Prim, RcTerm, Term};
 
 /// Configuration for the ATP subprocess.
 #[derive(Debug, Clone)]
@@ -472,8 +472,8 @@ pub fn proof_steps(text: &str) -> Vec<TstpStep> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use elaborator::elaborate;
-    use parser::parse_expr;
+    use tpt_mathica_elaborator::elaborate;
+    use tpt_mathica_parser::parse_expr;
 
     const E_STYLE_PROOF: &str = "\
 # SZS status Theorem

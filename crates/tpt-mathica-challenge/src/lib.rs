@@ -19,11 +19,11 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use parser::ast::{BinOp, Exp};
-use parser::parse_expr;
+use tpt_mathica_parser::ast::{BinOp, Exp};
+use tpt_mathica_parser::parse_expr;
 
-use elaborator::elaborate;
-use kernel::normalize::{denote, normalize};
+use tpt_mathica_elaborator::elaborate;
+use tpt_mathica_kernel::normalize::{denote, normalize};
 
 /// Domain of a challenge variable.
 #[derive(Debug, Clone, PartialEq, Eq)]

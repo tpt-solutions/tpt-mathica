@@ -17,8 +17,8 @@
 
 use std::collections::HashSet;
 
-use parser::ast::Exp::*;
-use parser::ast::{BinOp, Exp};
+use tpt_mathica_parser::ast::Exp::*;
+use tpt_mathica_parser::ast::{BinOp, Exp};
 
 /// The four mutation rule families.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -315,7 +315,7 @@ fn contains_var(exp: &Exp, v: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use parser::parse_expr;
+    use tpt_mathica_parser::parse_expr;
 
     #[test]
     fn swaps_are_generated() {

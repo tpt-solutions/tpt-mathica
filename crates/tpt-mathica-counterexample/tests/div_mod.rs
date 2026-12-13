@@ -1,9 +1,9 @@
 //! `/` and `%` follow Lean: `n / 0 = 0` and `n % 0 = n`. The kernel and the
 //! counterexample search must agree on that.
 
-use counterexample::{search, SearchOutcome};
-use elaborator::elaborate;
-use parser::parse_expr;
+use tpt_mathica_counterexample::{search, SearchOutcome};
+use tpt_mathica_elaborator::elaborate;
+use tpt_mathica_parser::parse_expr;
 
 fn outcome(src: &str) -> SearchOutcome {
     let t = elaborate(&parse_expr(src).unwrap()).unwrap();

@@ -4,9 +4,9 @@ use std::collections::HashMap;
 use std::process::exit;
 use std::time::Duration;
 
-use bridge::{differential, parse_defs, BridgeOpts, BridgeVerdict, CommandExec};
-use counterexample::stress::{analyze_rules, render, stress_claim, RuleFinding, StressOpts, Verdict};
-use dsl::{dialect, dialect_for_extension, Spec};
+use tpt_mathica_bridge::{differential, parse_defs, BridgeOpts, BridgeVerdict, CommandExec};
+use tpt_mathica_counterexample::stress::{analyze_rules, render, stress_claim, RuleFinding, StressOpts, Verdict};
+use tpt_mathica_dsl::{dialect, dialect_for_extension, Spec};
 
 /// Positional arguments and `--flag value` pairs.
 struct Args {
@@ -138,7 +138,7 @@ pub fn cmd_stress(args: &[String]) {
     let opts = stress_opts(&a);
 
     if spec.solve {
-        match dsl::logic::solve(&spec) {
+        match tpt_mathica_dsl::logic::solve(&spec) {
             Ok(sols) if sols.is_empty() => println!("no solution: the statements are inconsistent"),
             Ok(sols) => {
                 println!("{} solution(s):", sols.len());
@@ -146,7 +146,7 @@ pub fn cmd_stress(args: &[String]) {
                     let words: Vec<String> = s
                         .iter()
                         .map(|(n, v)| {
-                            let role = if *v == counterexample::Val::Bool(true) { "knight" } else { "knave" };
+                            let role = if *v == tpt_mathica_counterexample::Val::Bool(true) { "knight" } else { "knave" };
                             format!("{n} is a {role}")
                         })
                         .collect();
@@ -203,8 +203,8 @@ pub fn cmd_stress(args: &[String]) {
     }
 }
 
-fn ty_name(t: counterexample::stress::VarTy) -> &'static str {
-    use counterexample::stress::VarTy;
+fn ty_name(t: tpt_mathica_counterexample::stress::VarTy) -> &'static str {
+    use tpt_mathica_counterexample::stress::VarTy;
     match t {
         VarTy::Nat => "nat",
         VarTy::Bool => "bool",
@@ -286,9 +286,9 @@ pub fn cmd_bridge(args: &[String]) {
         ),
         BridgeVerdict::Mismatch { witness, minimal, spec, implementation } => {
             println!("{}: MISMATCH with `{cmdline}`", rep.function);
-            println!("  minimal input: {}", counterexample::stress::render(&minimal));
+            println!("  minimal input: {}", tpt_mathica_counterexample::stress::render(&minimal));
             println!("  spec gives {spec}, implementation gives {implementation}");
-            println!("  first found: {}", counterexample::stress::render(&witness));
+            println!("  first found: {}", tpt_mathica_counterexample::stress::render(&witness));
             exit(1);
         }
         BridgeVerdict::Failed(msg) => {

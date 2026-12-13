@@ -6,10 +6,10 @@ pub mod atp;
 pub mod simplify;
 pub mod smt;
 
-use kernel::normalize::{def_eq, normalize};
-use kernel::term::RcTerm;
-use kernel::term::Term::*;
-use kernel::term::Prim;
+use tpt_mathica_kernel::normalize::{def_eq, normalize};
+use tpt_mathica_kernel::term::RcTerm;
+use tpt_mathica_kernel::term::Term::*;
+use tpt_mathica_kernel::term::Prim;
 
 pub use atp::{prove_atp, AtpConfig, AtpOutcome};
 pub use simplify::simplify;
@@ -185,8 +185,8 @@ mod tests {
     #[test]
     fn structural_proof_short_circuits_external() {
         // `x >= x` is recognized structurally as true, so no oracle is needed.
-        let e = parser::parse_expr("forall x : nat, x >= x").unwrap();
-        let term = elaborator::elaborate(&e).unwrap();
+        let e = tpt_mathica_parser::parse_expr("forall x : nat, x >= x").unwrap();
+        let term = tpt_mathica_elaborator::elaborate(&e).unwrap();
         let v = prove_external(
             &term,
             &AtpConfig {

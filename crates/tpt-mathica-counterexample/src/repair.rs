@@ -6,8 +6,8 @@
 //! with no counterexample within the search bound are offered as repairs.
 
 use crate::search::search;
-use parser::ast::{BinOp, Exp};
-use parser::ast::Exp::*;
+use tpt_mathica_parser::ast::{BinOp, Exp};
+use tpt_mathica_parser::ast::Exp::*;
 
 type Hyp = (String, BinOp, u64, Option<Box<Exp>>);
 
@@ -75,7 +75,7 @@ pub fn suggest_repairs(conj: &Exp, bound: u64) -> Vec<Exp> {
     let candidates = build_repairs(&h);
     let mut accepted = Vec::new();
     for cand in candidates {
-        if let Ok(term) = elaborator::elaborate(&cand) {
+        if let Ok(term) = tpt_mathica_elaborator::elaborate(&cand) {
             if matches!(search(&term, bound), crate::search::SearchOutcome::Exhausted) {
                 accepted.push(cand);
                 if accepted.len() >= 3 {

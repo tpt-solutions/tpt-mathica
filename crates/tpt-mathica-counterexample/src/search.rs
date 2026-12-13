@@ -14,10 +14,10 @@
 //! normalize the resulting proposition, and denote it. A counterexample is a
 //! list of domain values (one per binder) for which the proposition is false.
 
-use kernel::normalize::{denote, normalize, subst};
-use kernel::term::RcTerm;
-use kernel::term::Term;
-use kernel::term::Term::*;
+use tpt_mathica_kernel::normalize::{denote, normalize, subst};
+use tpt_mathica_kernel::term::RcTerm;
+use tpt_mathica_kernel::term::Term;
+use tpt_mathica_kernel::term::Term::*;
 
 /// A concrete value drawn from one of the supported domains.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,7 +51,7 @@ pub enum SearchOutcome {
 fn domain_values(dom: &RcTerm, bound: u64) -> Option<Vec<DomValue>> {
     match dom.as_ref() {
         Nat => Some((0..=bound).map(DomValue::Nat).collect()),
-        Const(kernel::term::Prim::BoolTy) => {
+        Const(tpt_mathica_kernel::term::Prim::BoolTy) => {
             Some(vec![DomValue::Bool(true), DomValue::Bool(false)])
         }
         _ => None,
@@ -157,8 +157,8 @@ fn explain_term(t: &RcTerm) -> Option<String> {
         _ => {
             let n = normalize(t);
             match n.as_ref() {
-                Const(kernel::term::Prim::BTrue) => Some("true".to_string()),
-                Const(kernel::term::Prim::BFalse) => Some("false".to_string()),
+                Const(tpt_mathica_kernel::term::Prim::BTrue) => Some("true".to_string()),
+                Const(tpt_mathica_kernel::term::Prim::BFalse) => Some("false".to_string()),
                 _ => None,
             }
         }
@@ -170,11 +170,11 @@ fn explain_app(t: &RcTerm) -> Option<String> {
     let truth = denote(t)?;
     let rendered: Vec<String> = args.iter().map(render_val).collect::<Option<_>>()?;
     let sym = match head.as_ref() {
-        Const(kernel::term::Prim::Gt) => ">",
-        Const(kernel::term::Prim::Ge) => ">=",
-        Const(kernel::term::Prim::Lt) => "<",
-        Const(kernel::term::Prim::Le) => "<=",
-        Const(kernel::term::Prim::EqNat) => "=",
+        Const(tpt_mathica_kernel::term::Prim::Gt) => ">",
+        Const(tpt_mathica_kernel::term::Prim::Ge) => ">=",
+        Const(tpt_mathica_kernel::term::Prim::Lt) => "<",
+        Const(tpt_mathica_kernel::term::Prim::Le) => "<=",
+        Const(tpt_mathica_kernel::term::Prim::EqNat) => "=",
         _ => return None,
     };
     if rendered.len() != 2 {
@@ -200,8 +200,8 @@ fn collect_app(t: &RcTerm) -> (RcTerm, Vec<RcTerm>) {
 fn render_val(t: &RcTerm) -> Option<String> {
     let t = normalize(t);
     match t.as_ref() {
-        Const(kernel::term::Prim::BTrue) => Some("true".to_string()),
-        Const(kernel::term::Prim::BFalse) => Some("false".to_string()),
+        Const(tpt_mathica_kernel::term::Prim::BTrue) => Some("true".to_string()),
+        Const(tpt_mathica_kernel::term::Prim::BFalse) => Some("false".to_string()),
         _ => Term::as_nat(&t).map(|n| n.to_string()),
     }
 }
@@ -210,8 +210,8 @@ fn render_val(t: &RcTerm) -> Option<String> {
 mod tests {
     use crate::explain;
     use crate::search::{search, DomValue, SearchOutcome};
-    use elaborator::elaborate;
-    use parser::parse_expr;
+    use tpt_mathica_elaborator::elaborate;
+    use tpt_mathica_parser::parse_expr;
 
     #[test]
     fn nat_counterexample() {

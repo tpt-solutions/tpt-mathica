@@ -11,7 +11,7 @@
 //! Anything outside this subset fails with `LeanTranslateError`, and the caller
 //! stores the lemma raw-only (never silently mis-translated).
 
-use parser::ast::{BinOp, Exp};
+use tpt_mathica_parser::ast::{BinOp, Exp};
 use thiserror::Error;
 
 #[derive(Debug, Error, Clone, PartialEq, Eq)]

@@ -5,9 +5,9 @@
 //! [`mutate`]) and each is classified by the same machinery the rest of the lab
 //! uses:
 //!
-//! - the trusted, *sound* structural prover ([`automation::prove`]) certifies
+//! - the trusted, *sound* structural prover ([`tpt_mathica_automation::prove`]) certifies
 //!   provable statements;
-//! - the bounded counterexample engine ([`counterexample::search`]) falsifies
+//! - the bounded counterexample engine ([`tpt_mathica_counterexample::search`]) falsifies
 //!   false ones;
 //! - everything else is reported `Unknown`.
 //!
@@ -17,15 +17,15 @@
 
 pub mod mutate;
 
-use parser::ast::Exp;
+use tpt_mathica_parser::ast::Exp;
 
 pub use mutate::{mutate, Mutant, MutationRule};
 
-use automation::prove as automation_prove;
-use counterexample::search as cex_search;
-use counterexample::{DomValue, SearchOutcome};
-use elaborator::elaborate;
-use kernel::term::RcTerm;
+use tpt_mathica_automation::prove as automation_prove;
+use tpt_mathica_counterexample::search as cex_search;
+use tpt_mathica_counterexample::{DomValue, SearchOutcome};
+use tpt_mathica_elaborator::elaborate;
+use tpt_mathica_kernel::term::RcTerm;
 
 /// Verdict for a single candidate (mutant) conjecture.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -159,7 +159,7 @@ fn classify(m: &Mutant, bound: u64) -> Candidate {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use parser::parse_expr;
+    use tpt_mathica_parser::parse_expr;
 
     #[test]
     fn classifies_seed_with_counterexample() {

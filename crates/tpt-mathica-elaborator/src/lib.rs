@@ -3,10 +3,10 @@
 
 use std::rc::Rc;
 
-use kernel::term::{Prim, RcTerm, Term};
-use kernel::term::Term::*;
-use kernel::level::Level;
-use parser::ast::{BinOp, Decl, Exp};
+use tpt_mathica_kernel::term::{Prim, RcTerm, Term};
+use tpt_mathica_kernel::term::Term::*;
+use tpt_mathica_kernel::level::Level;
+use tpt_mathica_parser::ast::{BinOp, Decl, Exp};
 
 /// Name-resolution environment: the last entry is de Bruijn index 0.
 #[derive(Debug, Default)]
@@ -183,10 +183,10 @@ pub fn elaborate_with(defs: &[(String, RcTerm)], exp: &Exp) -> Result<RcTerm, St
 /// name paired with `Ok(())` or an error message. The outer `Result` is `Err`
 /// only when the source does not parse.
 pub fn check_program(src: &str) -> Result<Vec<(String, Result<(), String>)>, String> {
-    use kernel::normalize::def_eq;
-    use kernel::{infer, Context};
+    use tpt_mathica_kernel::normalize::def_eq;
+    use tpt_mathica_kernel::{infer, Context};
 
-    let decls = parser::parse_decls(src)?;
+    let decls = tpt_mathica_parser::parse_decls(src)?;
     let mut defs: Vec<(String, RcTerm)> = Vec::new();
     let ctx = Context::new();
     let mut out: Vec<(String, Result<(), String>)> = Vec::new();
@@ -245,8 +245,8 @@ pub fn check_program(src: &str) -> Result<Vec<(String, Result<(), String>)>, Str
 /// Check that `t` is a statement: a type, or a Boolean-valued proposition,
 /// possibly under `Pi` binders whose domains are types. Binder domains must be
 /// types; the final codomain must be a type (`Sort`) or a `Bool` term.
-fn check_statement(ctx: &kernel::Context, t: &RcTerm) -> Result<(), String> {
-    use kernel::infer;
+fn check_statement(ctx: &tpt_mathica_kernel::Context, t: &RcTerm) -> Result<(), String> {
+    use tpt_mathica_kernel::infer;
     match t.as_ref() {
         Term::Pi { dom, body } => {
             let dom_ty = infer(ctx, dom).map_err(|e| e.to_string())?;
@@ -335,11 +335,11 @@ fn eq_parts(t: &RcTerm) -> Option<(RcTerm, RcTerm, RcTerm)> {
 /// describe the same binders, innermost last.
 fn check_proof(
     env: &mut Env,
-    ctx: &mut kernel::Context,
+    ctx: &mut tpt_mathica_kernel::Context,
     exp: &Exp,
     expected: &RcTerm,
 ) -> Result<RcTerm, String> {
-    use kernel::normalize::{def_eq, normalize};
+    use tpt_mathica_kernel::normalize::{def_eq, normalize};
     let want = normalize(expected);
     match exp {
         Exp::Fun(x, dom, body) => {
@@ -367,7 +367,7 @@ fn check_proof(
         }
         _ => {
             let t = elab(env, exp)?;
-            let ty = kernel::infer(ctx, &t).map_err(|e| e.to_string())?;
+            let ty = tpt_mathica_kernel::infer(ctx, &t).map_err(|e| e.to_string())?;
             if !def_eq(&ty, &want) {
                 return Err(format!("proof has type {ty:?}, expected {want:?}"));
             }
@@ -383,14 +383,14 @@ pub fn check_theorem_body(
     body: &Exp,
     prop: &RcTerm,
 ) -> Result<RcTerm, String> {
-    let ctx = kernel::Context::new();
+    let ctx = tpt_mathica_kernel::Context::new();
     let mut env = Env {
         names: Vec::new(),
         defs: defs.to_vec(),
     };
     let mut pctx = ctx.clone();
     let proof = check_proof(&mut env, &mut pctx, body, prop)?;
-    kernel::check(&ctx, &proof, prop).map_err(|e| e.to_string())?;
+    tpt_mathica_kernel::check(&ctx, &proof, prop).map_err(|e| e.to_string())?;
     Ok(proof)
 }
 

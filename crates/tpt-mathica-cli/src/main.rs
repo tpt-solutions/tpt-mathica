@@ -3,12 +3,12 @@
 use std::collections::HashSet;
 use std::process::exit;
 
-use elaborator::elaborate;
-use kernel::{infer, Context};
-use parser::ast::{Decl, Exp};
-use parser::{parse_decls, parse_expr};
-use challenge::{parse_challenge, run as run_challenge};
-use conjecture::{run as run_conjecture, Verdict};
+use tpt_mathica_elaborator::elaborate;
+use tpt_mathica_kernel::{infer, Context};
+use tpt_mathica_parser::ast::{Decl, Exp};
+use tpt_mathica_parser::{parse_decls, parse_expr};
+use tpt_mathica_challenge::{parse_challenge, run as run_challenge};
+use tpt_mathica_conjecture::{run as run_conjecture, Verdict};
 
 mod dsl_cmd;
 
@@ -101,14 +101,14 @@ fn cmd_conjecture(args: &[String]) {
     println!("Searching for counterexample...");
     let outcome = if random {
         println!("  method = randomized property testing (cases = {cases})");
-        counterexample::proptest_search(&term, cases, None)
+        tpt_mathica_counterexample::proptest_search(&term, cases, None)
     } else {
         println!("  method = bounded exhaustive enumeration (bound = {DEFAULT_BOUND})");
-        counterexample::search(&term, DEFAULT_BOUND)
+        tpt_mathica_counterexample::search(&term, DEFAULT_BOUND)
     };
 
     match outcome {
-        counterexample::SearchOutcome::Counterexample(vals) => {
+        tpt_mathica_counterexample::SearchOutcome::Counterexample(vals) => {
             let assignment = vals
                 .iter()
                 .map(|v| v.to_string())
@@ -116,7 +116,7 @@ fn cmd_conjecture(args: &[String]) {
                 .join(", ");
             println!();
             println!("Found counterexample: {assignment}");
-            if let Some(eval) = counterexample::explain(&term, &vals) {
+            if let Some(eval) = tpt_mathica_counterexample::explain(&term, &vals) {
                 println!();
                 println!("Evaluation:");
                 for line in eval.split(';') {
@@ -125,7 +125,7 @@ fn cmd_conjecture(args: &[String]) {
             }
             println!();
             println!("Suggested repaired conjecture:");
-            let repairs = counterexample::suggest_repairs(&exp, DEFAULT_BOUND);
+            let repairs = tpt_mathica_counterexample::suggest_repairs(&exp, DEFAULT_BOUND);
             if repairs.is_empty() {
                 println!("  (none found within bound)");
             } else {
@@ -134,7 +134,7 @@ fn cmd_conjecture(args: &[String]) {
                 }
             }
         }
-        counterexample::SearchOutcome::Exhausted => {
+        tpt_mathica_counterexample::SearchOutcome::Exhausted => {
             println!();
             if random {
                 println!("No counterexample found in {cases} random cases.");
@@ -142,7 +142,7 @@ fn cmd_conjecture(args: &[String]) {
                 println!("No counterexample found up to {DEFAULT_BOUND}.");
             }
         }
-        counterexample::SearchOutcome::Unsupported => {
+        tpt_mathica_counterexample::SearchOutcome::Unsupported => {
             println!();
             println!("Could not evaluate this conjecture (unsupported shape).");
         }
@@ -356,7 +356,7 @@ fn check_decl(ctx: &mut Context, decl: &Decl) -> Result<(), String> {
         Decl::Theorem { ty, .. } | Decl::Conjecture { ty, .. } => {
             let t = elaborate(ty)?;
             let inferred = infer(ctx, &t).map_err(|e| e.to_string())?;
-            if !matches!(inferred.as_ref(), kernel::term::Term::Sort(_)) {
+            if !matches!(inferred.as_ref(), tpt_mathica_kernel::term::Term::Sort(_)) {
                 return Err(format!("statement is not a proposition/type: {inferred:?}"));
             }
             Ok(())
@@ -365,7 +365,7 @@ fn check_decl(ctx: &mut Context, decl: &Decl) -> Result<(), String> {
             let t_body = elaborate(body)?;
             let inferred = infer(ctx, &t_body).map_err(|e| e.to_string())?;
             let t_ty = elaborate(ty)?;
-            if !kernel::normalize::def_eq(&inferred, &t_ty) {
+            if !tpt_mathica_kernel::normalize::def_eq(&inferred, &t_ty) {
                 return Err(format!(
                     "definition body has type {inferred:?}, expected {t_ty:?}"
                 ));

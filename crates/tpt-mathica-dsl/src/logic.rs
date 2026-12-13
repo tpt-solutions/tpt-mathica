@@ -12,8 +12,8 @@
 //! puzzle is solved by checking all `2^n` assignments with the native
 //! evaluator, which gives every solution exactly.
 
-use counterexample::{eval, Assignment, Env, Val};
-use parser::ast::Exp;
+use tpt_mathica_counterexample::{eval, Assignment, Env, Val};
+use tpt_mathica_parser::ast::Exp;
 
 use crate::{Dialect, DslError, Property, Spec};
 
@@ -58,7 +58,7 @@ fn parse_logic(src: &str) -> Result<Spec, DslError> {
                 if spec.vars.iter().any(|(n, _)| n == name) {
                     return Err(err(format!("`{name}` is already declared")));
                 }
-                spec.vars.push((name.to_string(), counterexample::VarTy::Bool));
+                spec.vars.push((name.to_string(), tpt_mathica_counterexample::VarTy::Bool));
             }
             continue;
         }

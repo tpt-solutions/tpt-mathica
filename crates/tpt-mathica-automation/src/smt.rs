@@ -12,7 +12,7 @@ use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use kernel::term::{Prim, RcTerm, Term};
+use tpt_mathica_kernel::term::{Prim, RcTerm, Term};
 
 /// Configuration for the SMT solver subprocess.
 #[derive(Debug, Clone)]
@@ -387,8 +387,8 @@ fn parse_model(stdout: &str) -> Vec<(String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use elaborator::elaborate;
-    use parser::parse_expr;
+    use tpt_mathica_elaborator::elaborate;
+    use tpt_mathica_parser::parse_expr;
 
     fn smt_of(src: &str) -> Option<String> {
         let e = parse_expr(src).unwrap();

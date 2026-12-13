@@ -1,15 +1,15 @@
 //! End-to-end: the example specs translate, and the stress engine gives the
 //! verdicts the examples are written to show.
 
-use counterexample::stress::{stress_claim, StressOpts, Verdict};
-use counterexample::Val;
-use dsl::{dialect, logic};
+use tpt_mathica_counterexample::stress::{stress_claim, StressOpts, Verdict};
+use tpt_mathica_counterexample::Val;
+use tpt_mathica_dsl::{dialect, logic};
 
 const ECON: &str = include_str!("../../../examples/discount.econ");
 const LOGIC: &str = include_str!("../../../examples/knights.logic");
 const CRYPTO: &str = include_str!("../../../examples/caesar.crypto");
 
-fn verdict_of(spec: &dsl::Spec, name: &str) -> Verdict {
+fn verdict_of(spec: &tpt_mathica_dsl::Spec, name: &str) -> Verdict {
     let p = spec.properties.iter().find(|p| p.name == name).expect("property");
     stress_claim(name, &spec.vars, &spec.rules, &p.claim, &StressOpts::default()).verdict
 }

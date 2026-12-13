@@ -1,6 +1,6 @@
 ﻿use std::collections::{HashMap, HashSet};
-use kernel::term::RcTerm;
-use parser::ast::{Decl, Exp};
+use tpt_mathica_kernel::term::RcTerm;
+use tpt_mathica_parser::ast::{Decl, Exp};
 use tower_lsp::lsp_types::Range;
 use crate::util::{decl_range_for, full_range};
 
@@ -14,17 +14,17 @@ pub struct RepairSuggestion {
 }
 
 pub fn repair(src: &str, prev_src: Option<&str>) -> Vec<RepairSuggestion> {
-    let decls = match parser::parse_decls(src) {
+    let decls = match tpt_mathica_parser::parse_decls(src) {
         Ok(d) => d,
         Err(_) => return Vec::new(),
     };
-    let checked = match elaborator::check_program(src) {
+    let checked = match tpt_mathica_elaborator::check_program(src) {
         Ok(c) => c,
         Err(_) => return Vec::new(),
     };
     let mut changed_defs: HashSet<String> = HashSet::new();
     if let Some(prev) = prev_src {
-        if let (Ok(pdecls), Ok(_)) = (parser::parse_decls(prev), elaborator::check_program(prev)) {
+        if let (Ok(pdecls), Ok(_)) = (tpt_mathica_parser::parse_decls(prev), tpt_mathica_elaborator::check_program(prev)) {
             let mut prev_body: HashMap<String, String> = HashMap::new();
             for d in &pdecls {
                 if let Decl::Definition { name, body, .. } = d {
@@ -54,15 +54,15 @@ pub fn repair(src: &str, prev_src: Option<&str>) -> Vec<RepairSuggestion> {
         caused.sort();
         let globals = globals_up_to(&decls, i);
         let mut suggestion = None;
-        if let Ok(t) = elaborator::elaborate_with(&globals, ty) {
-            if automation::prove(&t).is_proved() {
+        if let Ok(t) = tpt_mathica_elaborator::elaborate_with(&globals, ty) {
+            if tpt_mathica_automation::prove(&t).is_proved() {
                 suggestion = Some(RepairSuggestion {
                     name: name.clone(), range,
                     message: format!("Proof of `{}` is broken, but the statement is automatically provable; replace the proof body with an automation-generated term.", name),
                     fix: None, caused_by: caused.clone(),
                 });
-            } else if let counterexample::SearchOutcome::Counterexample(n) = counterexample::search(&t, 100) {
-                let repairs = counterexample::suggest_repairs(ty, 100);
+            } else if let tpt_mathica_counterexample::SearchOutcome::Counterexample(n) = tpt_mathica_counterexample::search(&t, 100) {
+                let repairs = tpt_mathica_counterexample::suggest_repairs(ty, 100);
                 let fix = repairs.first().map(|e| format!("conjecture {} : {}", name, e));
                 let ndisp = n.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(", ");
                 suggestion = Some(RepairSuggestion {
@@ -88,7 +88,7 @@ fn globals_up_to(decls: &[Decl], upto: usize) -> Vec<(String, RcTerm)> {
     let mut defs: Vec<(String, RcTerm)> = Vec::new();
     for d in decls.iter().take(upto) {
         if let Decl::Definition { name, body, .. } = d {
-            if let Ok(t) = elaborator::elaborate_with(&defs, body) {
+            if let Ok(t) = tpt_mathica_elaborator::elaborate_with(&defs, body) {
                 defs.push((name.clone(), t));
             }
         }

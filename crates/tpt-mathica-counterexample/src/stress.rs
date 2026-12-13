@@ -1,7 +1,7 @@
 //! Stress-test engine: boundary-biased, multi-variable counterexample search
 //! over surface claims, shrinking of failing inputs, and rule analysis.
 //!
-//! This engine works on `parser::Exp` through the native evaluator in
+//! This engine works on `tpt_mathica_parser::Exp` through the native evaluator in
 //! [`crate::eval`], so it has no knowledge of the DSL or the CLI. Its focus is
 //! edge cases:
 //!
@@ -20,7 +20,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use parser::ast::{BinOp, Exp};
+use tpt_mathica_parser::ast::{BinOp, Exp};
 
 use crate::eval::{eval, max_for, Env, EvalError, Val};
 
@@ -570,7 +570,7 @@ impl Rng {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use parser::parse_expr;
+    use tpt_mathica_parser::parse_expr;
 
     fn rule(name: &str, guard: &str, effect: &str) -> RuleSpec {
         RuleSpec {

@@ -8,9 +8,9 @@
 //! exhaustive engine's `domain_values` can be extended later for richer domains
 //! (the `Fin`/`Bool` desugaring already routes through `Nat`).
 
-use kernel::normalize::{denote, normalize, subst};
-use kernel::term::RcTerm;
-use kernel::term::Term;
+use tpt_mathica_kernel::normalize::{denote, normalize, subst};
+use tpt_mathica_kernel::term::RcTerm;
+use tpt_mathica_kernel::term::Term;
 
 use proptest::test_runner::{Config, RngSeed, TestCaseError, TestRunner};
 
@@ -76,8 +76,8 @@ pub fn proptest_search(term: &RcTerm, cases: u32, seed: Option<u64>) -> SearchOu
 mod tests {
     use crate::proptest_search;
     use crate::search::{DomValue, SearchOutcome};
-    use elaborator::elaborate;
-    use parser::parse_expr;
+    use tpt_mathica_elaborator::elaborate;
+    use tpt_mathica_parser::parse_expr;
 
     #[test]
     fn proptest_finds_counterexample() {

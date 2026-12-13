@@ -1,6 +1,6 @@
 //! Read `def NAME (x : Nat) (y : Nat) : Nat := BODY` lines into executable specs.
 
-use parser::ast::Exp;
+use tpt_mathica_parser::ast::Exp;
 
 /// A named function over `Nat` parameters, with a body in the surface syntax.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,7 +63,7 @@ pub fn parse_def(line: &str) -> Result<SpecFn, String> {
     if ret.trim() != "Nat" {
         return Err(format!("return type `{}` is not supported (only Nat)", ret.trim()));
     }
-    let body = lean_interop::lean_to_exp(body.trim())
+    let body = tpt_mathica_lean_interop::lean_to_exp(body.trim())
         .map_err(|e| format!("unsupported body `{}`: {e}", body.trim()))?;
     Ok(SpecFn { name, params, body })
 }

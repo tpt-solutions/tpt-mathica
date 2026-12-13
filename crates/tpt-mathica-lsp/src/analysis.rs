@@ -1,4 +1,4 @@
-﻿use parser::ast::Decl;
+﻿use tpt_mathica_parser::ast::Decl;
 use tower_lsp::lsp_types::Range;
 use crate::util::{decl_range_for, full_range, offset_to_position};
 
@@ -31,7 +31,7 @@ pub struct Analysis {
 pub fn analyze(src: &str) -> Analysis {
     let mut diagnostics = Vec::new();
     let mut decls = Vec::new();
-    match elaborator::check_program(src) {
+    match tpt_mathica_elaborator::check_program(src) {
         Err(e) => {
             diagnostics.push(Diag {
                 range: localize_parse_error(src, &e),
@@ -41,7 +41,7 @@ pub fn analyze(src: &str) -> Analysis {
             });
         }
         Ok(results) => {
-            let parsed = match parser::parse_decls(src) {
+            let parsed = match tpt_mathica_parser::parse_decls(src) {
                 Ok(d) => d,
                 Err(_) => return Analysis { diagnostics, decls },
             };

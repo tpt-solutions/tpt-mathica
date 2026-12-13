@@ -1,9 +1,9 @@
 ﻿use std::rc::Rc;
 
-use kernel::level::Level;
-use kernel::term::{Prim, RcTerm, Term};
-use kernel::Context;
-use kernel::{check, infer};
+use tpt_mathica_kernel::level::Level;
+use tpt_mathica_kernel::term::{Prim, RcTerm, Term};
+use tpt_mathica_kernel::Context;
+use tpt_mathica_kernel::{check, infer};
 
 fn rc(t: Term) -> RcTerm {
     Rc::new(t)
@@ -110,8 +110,8 @@ fn definitional_equality_basic() {
         Term::app(rc(Term::Const(Prim::Add)), one.clone()),
         one.clone(),
     );
-    assert!(kernel::equality::def_eq(&added, &two));
-    assert!(!kernel::equality::def_eq(&nat_ty(), &bool_ty()));
+    assert!(tpt_mathica_kernel::equality::def_eq(&added, &two));
+    assert!(!tpt_mathica_kernel::equality::def_eq(&nat_ty(), &bool_ty()));
 }
 
 #[test]

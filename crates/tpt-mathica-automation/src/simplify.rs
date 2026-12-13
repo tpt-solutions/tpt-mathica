@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use egg::{define_language, rewrite, AstSize, Extractor, Id, RecExpr, Runner, Rewrite};
 
-use kernel::term::Term::{self, *};
-use kernel::term::{Prim, RcTerm};
+use tpt_mathica_kernel::term::Term::{self, *};
+use tpt_mathica_kernel::term::{Prim, RcTerm};
 
 define_language! {
     pub enum MExpr {
@@ -178,7 +178,7 @@ fn simplify_rec(term: &RcTerm) -> RcTerm {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kernel::term::Term;
+    use tpt_mathica_kernel::term::Term;
 
     #[test]
     fn simplifies_arithmetic_identity() {

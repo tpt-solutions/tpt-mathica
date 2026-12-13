@@ -7,8 +7,8 @@
 
 use std::rc::Rc;
 
-use kernel::level::Level;
-use kernel::term::{Prim, RcTerm, Term};
+use tpt_mathica_kernel::level::Level;
+use tpt_mathica_kernel::term::{Prim, RcTerm, Term};
 
 // ---------------------------------------------------------------------------
 // Named-binder term builder (handles de Bruijn indices)
@@ -74,7 +74,7 @@ fn eq(ty: RcTerm, a: RcTerm, b: RcTerm) -> RcTerm {
 /// Non-dependent arrow `dom -> cod`. Both arguments are built in the *outer*
 /// context, so the codomain's free variables are lifted under the new binder.
 fn arrow(dom: RcTerm, cod: RcTerm) -> RcTerm {
-    Term::pi(dom, kernel::normalize::shift(&cod, 1, 0))
+    Term::pi(dom, tpt_mathica_kernel::normalize::shift(&cod, 1, 0))
 }
 
 pub fn nat(n: u64) -> RcTerm {
@@ -105,7 +105,7 @@ pub fn equal(ty: RcTerm, lhs: RcTerm, rhs: RcTerm) -> RcTerm {
 }
 /// Conjunction of two propositions, as a dependent pair (product type).
 pub fn and(p: RcTerm, q: RcTerm) -> RcTerm {
-    Term::sigma(p.clone(), Term::lam(p, kernel::normalize::shift(&q, 1, 0)))
+    Term::sigma(p.clone(), Term::lam(p, tpt_mathica_kernel::normalize::shift(&q, 1, 0)))
 }
 /// Disjunction at the computational (`Bool`) level, used by the counterexample
 /// engine's `denote`.
@@ -355,8 +355,8 @@ pub fn ring_type() -> RcTerm {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kernel::{check, infer};
-    use kernel::context::Context;
+    use tpt_mathica_kernel::{check, infer};
+    use tpt_mathica_kernel::context::Context;
 
     #[test]
     fn list_append_nil() {

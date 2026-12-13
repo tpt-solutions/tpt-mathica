@@ -9,7 +9,7 @@
 
 use std::rc::Rc;
 
-use kernel::{Level, Prim, RcTerm, Term};
+use tpt_mathica_kernel::{Level, Prim, RcTerm, Term};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Named {
@@ -375,7 +375,7 @@ pub fn named_def_eq(a: &Named, b: &Named) -> bool {
     collect_var_names(b, &mut names);
     let ka = to_kernel(a, &mut names.clone());
     let kb = to_kernel(b, &mut names.clone());
-    kernel::normalize::def_eq(&ka, &kb)
+    tpt_mathica_kernel::normalize::def_eq(&ka, &kb)
 }
 
 /// Gather every variable name occurring in `t` (bound or free), without

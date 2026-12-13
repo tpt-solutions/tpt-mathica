@@ -6,17 +6,17 @@
 //!   3. Counterexample discovery latency and rate on a battery of false
 //!      conjectures (spec §17 target: < 5s for 80% of small cases).
 //!
-//! Run with: `cargo run -p benchmarks --release`.
+//! Run with: `cargo run -p tpt-mathica-benchmarks --release`.
 
 use std::hint::black_box;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use kernel::term::{Prim, Term};
-use kernel::{check, Context};
-use parser::parse_expr;
-use elaborator::elaborate;
-use counterexample::search;
+use tpt_mathica_kernel::term::{Prim, Term};
+use tpt_mathica_kernel::{check, Context};
+use tpt_mathica_parser::parse_expr;
+use tpt_mathica_elaborator::elaborate;
+use tpt_mathica_counterexample::search;
 
 /// Run `f` `iters` times, returning total elapsed time.
 fn time_it(iters: u32, f: impl Fn()) -> Duration {
@@ -68,7 +68,7 @@ fn real_main() {
     );
     let iters = 20_000;
     let d = time_it(iters, || {
-        let _ = kernel::normalize::normalize(&expr);
+        let _ = tpt_mathica_kernel::normalize::normalize(&expr);
     });
     println!(
         "[kernel] normalize(arith) x{iters}: {:.2?} total, {:.1} norm/sec",
@@ -100,7 +100,7 @@ fn real_main() {
     for (src, is_false) in cases {
         let term = elaborate(&parse_expr(src).unwrap()).unwrap();
         let (ok, d) = rate(per_case, || {
-            matches!(search(&term, bound), counterexample::SearchOutcome::Counterexample(_))
+            matches!(search(&term, bound), tpt_mathica_counterexample::SearchOutcome::Counterexample(_))
         });
         if is_false {
             false_found += ok;
@@ -170,7 +170,7 @@ fn real_main() {
     let mut repair_ok = 0u32;
     println!("\n[repair] suggestions after definition changes:");
     for (label, prev, new, blame) in repair_cases {
-        let s = lsp::repair(new, Some(prev));
+        let s = tpt_mathica_lsp::repair(new, Some(prev));
         let ok = match blame {
             Some(d) => s.len() == 1 && s[0].caused_by.iter().any(|c| c == d),
             None => s.is_empty(),
@@ -214,8 +214,8 @@ fn real_main() {
         let mut total = Duration::ZERO;
         for _ in 0..5 {
             let start = Instant::now();
-            let r = black_box(elaborator::check_program(black_box(&before)));
-            let r2 = black_box(elaborator::check_program(black_box(&after)));
+            let r = black_box(tpt_mathica_elaborator::check_program(black_box(&before)));
+            let r2 = black_box(tpt_mathica_elaborator::check_program(black_box(&after)));
             total += start.elapsed();
             assert!(r.is_ok() && r2.is_ok());
         }

@@ -1,4 +1,4 @@
-//! Native evaluator for surface expressions (`parser::Exp`) over bounded
+//! Native evaluator for surface expressions (`tpt_mathica_parser::Exp`) over bounded
 //! naturals.
 //!
 //! The kernel represents numerals as unary `Succ` chains, so it cannot handle
@@ -15,7 +15,7 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use parser::ast::{BinOp, Exp};
+use tpt_mathica_parser::ast::{BinOp, Exp};
 
 /// A value of a surface expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,7 +132,7 @@ pub fn eval(exp: &Exp, env: &Env, width: u32) -> Result<Val, EvalError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use parser::parse_expr;
+    use tpt_mathica_parser::parse_expr;
 
     fn env(pairs: &[(&str, Val)]) -> Env {
         pairs.iter().map(|(k, v)| (k.to_string(), *v)).collect()

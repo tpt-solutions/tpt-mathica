@@ -5,7 +5,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use counterexample::Val;
+use tpt_mathica_counterexample::Val;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExecError {
