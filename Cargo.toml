@@ -38,7 +38,7 @@ petgraph = "0.6"
 chumsky = "0.9"
 egg = "0.9"
 rusqlite = { version = "0.31", features = ["bundled"] }
-proptest = "1"
+proptest = { version = "1", default-features = false, features = ["std"] }
 
 tpt-mathica-kernel = { path = "crates/tpt-mathica-kernel" }
 tpt-mathica-lean-interop = { path = "crates/tpt-mathica-lean-interop" }

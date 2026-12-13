@@ -2,3 +2,8 @@
 # Kernel numerals are unary Succ chains; equality and drop recurse once per
 # level, so give spawned threads (test harness, workers) a larger default stack.
 RUST_MIN_STACK = "67108864"
+
+# getrandom 0.3 needs its wasm backend selected by cfg on wasm32 (see the
+# counterexample crate's Cargo.toml).
+[target.wasm32-unknown-unknown]
+rustflags = ['--cfg=getrandom_backend="wasm_js"']
