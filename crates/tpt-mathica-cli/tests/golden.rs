@@ -95,7 +95,7 @@ fn new_rejects_unknown_template() {
 fn stress_finds_the_intended_pricing_violation() {
     let o = run(&["stress", &example("examples/discount.econ"), "--domain", "econ", "--cases", "300"]);
     assert_eq!(o.status.code(), Some(1));
-    assert!(stdout(&o).contains("no_overcharge: FAILS"), "{}", stdout(&o));
+    assert!(stdout(&o).contains("[FAILS]  no_overcharge at"), "{}", stdout(&o));
 }
 
 #[test]

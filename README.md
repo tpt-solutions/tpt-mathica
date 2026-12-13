@@ -79,8 +79,8 @@ $ tpt-mathica stress examples/discount.econ --domain econ
 rules:
   conflict: rules `bulk` and `vip` disagree on `discount` at qty = 15, price = 274877906944
 properties:
-  discount_bounded: holds (checked on 300 inputs, not a proof)
-  no_overcharge: FAILS at qty = 0, price = 501 (native evaluation, untrusted until the kernel confirms it)
+  [HOLDS]  discount_bounded (checked on 300 inputs, not a proof)
+  [FAILS]  no_overcharge at qty = 0, price = 501 (native evaluation, untrusted until the kernel confirms it)
       first found: qty = 0, price = 70368744177664
       edge case: overflows 64-bit arithmetic at qty = 4398046511103, price = 4194305
 ```

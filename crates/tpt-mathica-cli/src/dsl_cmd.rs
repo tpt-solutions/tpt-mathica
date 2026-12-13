@@ -184,13 +184,13 @@ pub fn cmd_stress(args: &[String]) {
     for p in &spec.properties {
         let r = stress_claim(&p.name, &spec.vars, &spec.rules, &p.claim, &opts);
         match &r.verdict {
-            Verdict::Holds => println!("  {}: holds ({})", r.name, Provenance::SampledInputs { count: r.cases_run as u64 }),
+            Verdict::Holds => println!("  [HOLDS]  {} ({})", r.name, Provenance::SampledInputs { count: r.cases_run as u64 }),
             Verdict::Fails { witness, minimal } => {
                 failed = true;
-                println!("  {}: FAILS at {} ({})", r.name, render(minimal), Provenance::NativeEvaluation);
+                println!("  [FAILS]  {} at {} ({})", r.name, render(minimal), Provenance::NativeEvaluation);
                 println!("      first found: {}", render(witness));
             }
-            Verdict::Inconclusive(m) => println!("  {}: inconclusive: {m}", r.name),
+            Verdict::Inconclusive(m) => println!("  [UNKNOWN] {}: {m}", r.name),
         }
         if let Some(o) = &r.overflow {
             println!(
