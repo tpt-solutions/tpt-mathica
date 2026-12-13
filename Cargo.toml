@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = [
+  "crates/dsl",
+  "crates/bridge",
   "crates/kernel",
   "crates/parser",
   "crates/elaborator",
@@ -14,6 +16,7 @@ members = [
   "crates/cli",
   "crates/lean_interop",
   "crates/benchmarks",
+  "crates/library",
 ]
 
 [workspace.package]
@@ -44,6 +47,8 @@ elaborator = { path = "crates/elaborator" }
 tactics = { path = "crates/tactics" }
 automation = { path = "crates/automation" }
 counterexample = { path = "crates/counterexample" }
+dsl = { path = "crates/dsl" }
+bridge = { path = "crates/bridge" }
 conjecture = { path = "crates/conjecture" }
 database = { path = "crates/database" }
 challenge = { path = "crates/challenge" }

@@ -80,6 +80,7 @@ dependencies = [
  "counterexample",
  "elaborator",
  "kernel",
+ "lsp",
  "parser",
 ]
 
@@ -117,6 +118,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "031043d04099746d8db04daf1fa424b2bc8bd69d92b25962dcde24da39ab64a2"
 dependencies = [
  "typenum",
+]
+
+[[package]]
+name = "bridge"
+version = "0.1.0"
+dependencies = [
+ "counterexample",
+ "lean_interop",
+ "parser",
+ "thiserror",
 ]
 
 [[package]]
@@ -162,10 +173,12 @@ name = "cli"
 version = "0.1.0"
 dependencies = [
  "automation",
+ "bridge",
  "challenge",
  "conjecture",
  "counterexample",
  "database",
+ "dsl",
  "elaborator",
  "kernel",
  "lean_interop",
@@ -231,6 +244,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.3",
+]
+
+[[package]]
+name = "dsl"
+version = "0.1.0"
+dependencies = [
+ "counterexample",
+ "parser",
+ "thiserror",
 ]
 
 [[package]]
@@ -645,6 +667,13 @@ name = "libc"
 version = "0.2.189"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3eaf3ede3fee6db1a4c2ee091bf8a8b4dccdc6d17f656fb07896ee72867612f2"
+
+[[package]]
+name = "library"
+version = "0.1.0"
+dependencies = [
+ "kernel",
+]
 
 [[package]]
 name = "libsqlite3-sys"
