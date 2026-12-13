@@ -9,7 +9,7 @@ use std::process::exit;
 use std::thread::sleep;
 use std::time::{Duration, SystemTime};
 
-use tpt_mathica_elaborator::check_program;
+use tpt_mathica_elaborator::Checker;
 
 const POLL: Duration = Duration::from_millis(500);
 
@@ -22,19 +22,21 @@ pub fn cmd_watch(args: &[String]) {
     // Declaration name -> whether it passed on the previous run.
     let mut previous: HashMap<String, bool> = HashMap::new();
     let mut first_run = true;
+    // Kept across runs, so an edit only rechecks the declarations it affects.
+    let mut checker = Checker::new();
 
     loop {
         let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok();
         if modified.is_some() && modified != last_modified {
             last_modified = modified;
-            run_once(path, &mut previous, first_run);
+            run_once(path, &mut checker, &mut previous, first_run);
             first_run = false;
         }
         sleep(POLL);
     }
 }
 
-fn run_once(path: &str, previous: &mut HashMap<String, bool>, first_run: bool) {
+fn run_once(path: &str, checker: &mut Checker, previous: &mut HashMap<String, bool>, first_run: bool) {
     let src = match std::fs::read_to_string(path) {
         Ok(s) => s,
         Err(e) => {
@@ -42,7 +44,7 @@ fn run_once(path: &str, previous: &mut HashMap<String, bool>, first_run: bool) {
             return;
         }
     };
-    let results = match check_program(&src) {
+    let results = match checker.check(&src) {
         Ok(r) => r,
         Err(e) => {
             // A parse error is shown in full; the previous verdicts stay in force.

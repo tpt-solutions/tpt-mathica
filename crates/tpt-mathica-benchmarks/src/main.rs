@@ -192,7 +192,7 @@ fn real_main() {
     );
 
     // ---------------------------------------------------------------------
-    // 5. Recheck latency after one edit (whole-program recheck, no cache)
+    // 5. Recheck latency after one edit (whole-program recheck, and cached recheck)
     // ---------------------------------------------------------------------
     // The engine has no incremental cache, so an edit rechecks the program.
     // This measures how that latency grows with program size.
@@ -222,6 +222,33 @@ fn real_main() {
         println!(
             "  {n:>4} definitions+theorems: avg {:.2}ms per (check + edited recheck)",
             total.as_secs_f64() * 1000.0 / 5.0
+        );
+    }
+
+    // The same edit, rechecked with a `Checker` that keeps its cache. The edited
+    // definition is not used by any theorem, so every theorem is answered from
+    // the cache, and only the definitions are elaborated again.
+    println!("\n[recheck] incremental (cached) recheck after the same edit (5 runs each):");
+    for n in [10usize, 50, 100] {
+        let before = chain_program(n, 1);
+        let after = chain_program(n, 2);
+        let mut checker = tpt_mathica_elaborator::Checker::new();
+        assert!(checker.check(&before).is_ok());
+        let mut total = Duration::ZERO;
+        for _ in 0..5 {
+            let start = Instant::now();
+            let r = black_box(checker.check(black_box(&after)));
+            total += start.elapsed();
+            assert!(r.is_ok());
+            assert_eq!(checker.last_misses(), 0, "theorems should all be cached");
+            // Edit back, so the next run is again an edit of the cached program.
+            assert!(checker.check(black_box(&before)).is_ok());
+        }
+        println!(
+            "  {n:>4} definitions+theorems: avg {:.2}ms per edited recheck ({} of {} declarations from cache)",
+            total.as_secs_f64() * 1000.0 / 5.0,
+            checker.last_hits(),
+            n + 1 + n
         );
     }
 

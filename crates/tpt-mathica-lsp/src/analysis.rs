@@ -1,4 +1,7 @@
-﻿use tpt_mathica_parser::ast::Decl;
+﻿use std::sync::{Mutex, OnceLock};
+
+use tpt_mathica_elaborator::Checker;
+use tpt_mathica_parser::ast::Decl;
 use tower_lsp::lsp_types::Range;
 use crate::util::{decl_range_for, full_range, offset_to_position};
 
@@ -28,10 +31,18 @@ pub struct Analysis {
     pub decls: Vec<DeclInfo>,
 }
 
+/// One checker for the whole server, so each edit reuses earlier results. Cache
+/// keys depend only on content, so sharing it between documents is safe.
+fn checker() -> &'static Mutex<Checker> {
+    static CHECKER: OnceLock<Mutex<Checker>> = OnceLock::new();
+    CHECKER.get_or_init(|| Mutex::new(Checker::new()))
+}
+
 pub fn analyze(src: &str) -> Analysis {
     let mut diagnostics = Vec::new();
     let mut decls = Vec::new();
-    match tpt_mathica_elaborator::check_program(src) {
+    let checked = checker().lock().unwrap_or_else(|e| e.into_inner()).check(src);
+    match checked {
         Err(e) => {
             diagnostics.push(Diag {
                 range: localize_parse_error(src, &e),

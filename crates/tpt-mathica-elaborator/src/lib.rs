@@ -1,6 +1,9 @@
 //! Elaboration: turn surface-syntax `Exp` terms into trusted-kernel `Term`s
 //! with correct de Bruijn indices, plus helpers for the counterexample engine.
 
+use std::collections::hash_map::DefaultHasher;
+use std::collections::{BTreeSet, HashMap};
+use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 use tpt_mathica_kernel::term::{Prim, RcTerm, Term};
@@ -186,63 +189,174 @@ pub type CheckResults = Vec<(String, Result<(), String>)>;
 /// name paired with `Ok(())` or an error message. The outer `Result` is `Err`
 /// only when the source does not parse.
 pub fn check_program(src: &str) -> Result<CheckResults, String> {
-    use tpt_mathica_kernel::normalize::def_eq;
-    use tpt_mathica_kernel::{infer, Context};
+    Checker::new().check(src)
+}
 
-    let decls = tpt_mathica_parser::parse_decls(src)?;
-    let mut defs: Vec<(String, RcTerm)> = Vec::new();
-    let ctx = Context::new();
-    let mut out: Vec<(String, Result<(), String>)> = Vec::new();
+/// The cache is cleared once it holds more results than this.
+const MAX_CACHED_RESULTS: usize = 4096;
 
-    for decl in &decls {
-        match decl {
-            Decl::Definition { name, ty, body } => {
-                let t_ty = match elaborate_with(&defs, ty) {
-                    Ok(t) => t,
-                    Err(e) => {
-                        out.push((name.clone(), Err(e)));
-                        continue;
-                    }
-                };
-                let t_body = match elaborate_with(&defs, body) {
-                    Ok(t) => t,
-                    Err(e) => {
-                        out.push((name.clone(), Err(e)));
-                        continue;
-                    }
-                };
-                let res = (|| {
-                    let inferred = infer(&ctx, &t_body).map_err(|e| e.to_string())?;
-                    if !def_eq(&inferred, &t_ty) {
-                        return Err(format!(
-                            "definition body has type {inferred:?}, expected {t_ty:?}"
-                        ));
-                    }
-                    Ok(())
-                })();
-                // The body is unfolded even when it fails to type-check, so one
-                // bad definition does not hide its uses behind unbound names.
-                defs.push((name.clone(), t_body));
-                out.push((name.clone(), res));
-            }
-            Decl::Theorem { name, ty, body } => {
-                let res = (|| {
-                    let t = elaborate_with(&defs, ty)?;
-                    check_statement(&ctx, &t)?;
-                    check_theorem_body(&defs, body, &to_prop(&t)).map(|_| ())
-                })();
-                out.push((name.clone(), res));
-            }
-            Decl::Conjecture { name, ty } => {
-                let res = (|| {
-                    let t = elaborate_with(&defs, ty)?;
-                    check_statement(&ctx, &t)
-                })();
-                out.push((name.clone(), res));
+/// Checks programs and remembers the results of theorems and conjectures, so a
+/// re-check after an edit only redoes the declarations the edit can affect.
+///
+/// A declaration's result depends on its own text and on the earlier definitions
+/// it names. Those definitions are already elaborated, and their bodies are part
+/// of their terms, so a change in a definition they use also changes the key.
+/// Names are collected conservatively, so a shadowing binder can only cause an
+/// extra recheck, never a stale result.
+#[derive(Debug, Default)]
+pub struct Checker {
+    cache: HashMap<u64, Result<(), String>>,
+    hits: usize,
+    misses: usize,
+}
+
+impl Checker {
+    pub fn new() -> Checker {
+        Checker::default()
+    }
+
+    /// Declarations answered from the cache in the last `check` call.
+    pub fn last_hits(&self) -> usize {
+        self.hits
+    }
+
+    /// Declarations checked from scratch in the last `check` call.
+    pub fn last_misses(&self) -> usize {
+        self.misses
+    }
+
+    /// Check `src` as `check_program` does, reusing cached results where the key matches.
+    pub fn check(&mut self, src: &str) -> Result<CheckResults, String> {
+        use tpt_mathica_kernel::normalize::def_eq;
+        use tpt_mathica_kernel::{infer, Context};
+
+        // Every edit adds keys and old ones are never read again, so start over
+        // when the cache gets large. A cleared cache only costs time.
+        if self.cache.len() > MAX_CACHED_RESULTS {
+            self.cache.clear();
+        }
+        let decls = tpt_mathica_parser::parse_decls(src)?;
+        let mut defs: Vec<(String, RcTerm)> = Vec::new();
+        let ctx = Context::new();
+        let mut out: Vec<(String, Result<(), String>)> = Vec::new();
+        self.hits = 0;
+        self.misses = 0;
+
+        for decl in &decls {
+            match decl {
+                Decl::Definition { name, ty, body } => {
+                    let t_ty = match elaborate_with(&defs, ty) {
+                        Ok(t) => t,
+                        Err(e) => {
+                            out.push((name.clone(), Err(e)));
+                            continue;
+                        }
+                    };
+                    let t_body = match elaborate_with(&defs, body) {
+                        Ok(t) => t,
+                        Err(e) => {
+                            out.push((name.clone(), Err(e)));
+                            continue;
+                        }
+                    };
+                    let res = (|| {
+                        let inferred = infer(&ctx, &t_body).map_err(|e| e.to_string())?;
+                        if !def_eq(&inferred, &t_ty) {
+                            return Err(format!(
+                                "definition body has type {inferred:?}, expected {t_ty:?}"
+                            ));
+                        }
+                        Ok(())
+                    })();
+                    // The body is unfolded even when it fails to type-check, so one
+                    // bad definition does not hide its uses behind unbound names.
+                    defs.push((name.clone(), t_body));
+                    out.push((name.clone(), res));
+                }
+                Decl::Theorem { name, .. } | Decl::Conjecture { name, .. } => {
+                    let key = cache_key(decl, &defs);
+                    let res = if let Some(cached) = self.cache.get(&key) {
+                        self.hits += 1;
+                        cached.clone()
+                    } else {
+                        self.misses += 1;
+                        let res = check_decl_fresh(&ctx, decl, &defs);
+                        self.cache.insert(key, res.clone());
+                        res
+                    };
+                    out.push((name.clone(), res));
+                }
             }
         }
+        Ok(out)
     }
-    Ok(out)
+}
+
+/// Check one theorem or conjecture from scratch, against the earlier definitions.
+fn check_decl_fresh(
+    ctx: &tpt_mathica_kernel::Context,
+    decl: &Decl,
+    defs: &[(String, RcTerm)],
+) -> Result<(), String> {
+    match decl {
+        Decl::Theorem { ty, body, .. } => {
+            let t = elaborate_with(defs, ty)?;
+            check_statement(ctx, &t)?;
+            check_theorem_body(defs, body, &to_prop(&t)).map(|_| ())
+        }
+        Decl::Conjecture { ty, .. } => {
+            let t = elaborate_with(defs, ty)?;
+            check_statement(ctx, &t)
+        }
+        Decl::Definition { .. } => unreachable!("definitions are not cached"),
+    }
+}
+
+/// The cache key for a theorem or conjecture: its text, and the earlier
+/// definitions whose names it mentions.
+fn cache_key(decl: &Decl, defs: &[(String, RcTerm)]) -> u64 {
+    let mut names = BTreeSet::new();
+    match decl {
+        Decl::Theorem { ty, body, .. } => {
+            collect_names(ty, &mut names);
+            collect_names(body, &mut names);
+        }
+        Decl::Conjecture { ty, .. } => collect_names(ty, &mut names),
+        Decl::Definition { ty, body, .. } => {
+            collect_names(ty, &mut names);
+            collect_names(body, &mut names);
+        }
+    }
+    let mut h = DefaultHasher::new();
+    format!("{decl:?}").hash(&mut h);
+    for (name, term) in defs {
+        if names.contains(name) {
+            name.hash(&mut h);
+            term.hash(&mut h);
+        }
+    }
+    h.finish()
+}
+
+/// Every variable name in `e`, including binder names. Collecting too many
+/// names is safe, since it only adds definitions to the key.
+fn collect_names(e: &Exp, out: &mut BTreeSet<String>) {
+    match e {
+        Exp::Var(x) => {
+            out.insert(x.clone());
+        }
+        Exp::Num(_) | Exp::Type | Exp::Nat | Exp::Bool | Exp::Fin(_) | Exp::True | Exp::False => {}
+        Exp::Forall(x, a, b) | Exp::Fun(x, a, b) => {
+            out.insert(x.clone());
+            collect_names(a, out);
+            collect_names(b, out);
+        }
+        Exp::Arrow(a, b) | Exp::App(a, b) | Exp::Bin(_, a, b) | Exp::And(a, b) | Exp::Or(a, b) => {
+            collect_names(a, out);
+            collect_names(b, out);
+        }
+        Exp::Not(a) => collect_names(a, out),
+    }
 }
 
 /// Check that `t` is a statement: a type, or a Boolean-valued proposition,
