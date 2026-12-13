@@ -1,0 +1,46 @@
+name: Rules gate
+
+# Stress-tests every rule file (.econ, .logic, .crypto) that a pull request
+# changes. A failing property or rule conflict fails the job, and the log shows
+# the minimal counterexample. The examples in examples/ fail on purpose, so this
+# gate only looks at files the pull request touches.
+
+on:
+  pull_request:
+    paths:
+      - "**/*.econ"
+      - "**/*.logic"
+      - "**/*.crypto"
+
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the CLI
+        run: cargo build --release -p tpt-mathica-cli
+      - name: Stress the changed rule files
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -u
+          git fetch --no-tags origin "$BASE_REF" --depth=1
+          files=$(git diff --name-only --diff-filter=ACM "origin/$BASE_REF...HEAD" -- '*.econ' '*.logic' '*.crypto')
+          if [ -z "$files" ]; then
+            echo "No rule files changed."
+            exit 0
+          fi
+          status=0
+          for f in $files; do
+            echo "::group::stress $f"
+            if ! ./target/release/tpt-mathica stress "$f" --cases 2000; then
+              echo "::error file=$f::stress found a failing property or rule conflict"
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $status
