@@ -471,15 +471,22 @@ fn find_missing_assumption(
             .chain(std::iter::once(cand.clone()))
             .collect();
         let mut ok = true;
+        // A repair must leave some assignment in the domain satisfying every
+        // assumption. Otherwise it is vacuous: `n > 8` rules out every value up to a
+        // bound of 8, and "no countermodel" would then be trivially true.
+        let mut satisfiable = false;
         for assign in assignments(vars, lists) {
             let a = probe_assumptions(&aug, &assign);
             let c = eval(claim, &assign);
-            if a == Some(true) && c == Some(false) {
-                ok = false;
-                break;
+            if a == Some(true) {
+                satisfiable = true;
+                if c == Some(false) {
+                    ok = false;
+                    break;
+                }
             }
         }
-        if ok {
+        if ok && satisfiable {
             return Some(cand.clone());
         }
     }

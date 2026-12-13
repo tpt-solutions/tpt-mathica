@@ -129,8 +129,8 @@ on current source, not only by reading code. Test suite not re-run for this list
   - Status: done. Execution failure exits 3; mismatch stays at 1.
 - [x] Logic printer drops parentheses. `dsl examples/knights.logic --domain logic` prints `(A -> ((not A) or (not B)) and ((not A) or (not B)) -> A)`, which reads wrongly. Print with full parenthesisation from the AST.
   - Status: done. The arrow now prints with parentheses, and `knights.logic` prints unambiguously.
-- [ ] `conjecture` finds no repair for a false conjecture such as `forall n : nat, n + 0 = n + 1`, printing `(none found within bound)`. Investigate whether the repair search can propose `n + 0 = n`, or document the limit.
-  - Status: partial. When no numeric hypothesis exists, `conjecture` now offers rewritten variants that were proved or survived the bounded search. For `n + 0 = n + 1` no mutant survives, because the mutation rules do not rewrite one side to the other, so the message is still "none found". Adding a rule for that is open.
+- [x] `conjecture` finds no repair for a false conjecture such as `forall n : nat, n + 0 = n + 1`, printing `(none found within bound)`. Investigate whether the repair search can propose `n + 0 = n`, or document the limit.
+  - Status: done. `n + 0 = n + 1` is false for every `n`, so no assumption can repair it, and "none found" is the correct answer. The output now also lists rewritten variants that survived the bounded search, when there are any. A related bug was found and fixed: `challenge's missing-assumption search accepted vacuous assumptions such as `n > 8` at bound 8, which rule out every case and so "repaired" a false claim. Regression tests are in `crates/tpt-mathica-challenge/tests/vacuous_repair.rs`.
 
 ### 13b. Hygiene before committing
 - [x] Scrub the personal path from `crates/tpt-mathica-automation/tests/fixtures/vampire_nat_eq2.tstp` (`/mnt/c/Users/phill/...` in the `file(...)` lines). The `tests/` directory is untracked. Replace with a neutral name such as `untyped_eq2.p`.
