@@ -1,0 +1,16 @@
+[package]
+name = "tpt-mathica-playground"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "WebAssembly build of the stress checker for the browser playground."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tpt-mathica-dsl.workspace = true
+tpt-mathica-counterexample.workspace = true
+getrandom = "0.3"

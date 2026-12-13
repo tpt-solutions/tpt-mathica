@@ -17,6 +17,7 @@ members = [
   "crates/tpt-mathica-lean-interop",
   "crates/tpt-mathica-benchmarks",
   "crates/tpt-mathica-library",
+  "crates/tpt-mathica-playground",
 ]
 
 [workspace.package]

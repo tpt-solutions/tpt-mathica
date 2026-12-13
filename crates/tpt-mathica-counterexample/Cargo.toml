@@ -16,7 +16,6 @@ tpt-mathica-elaborator.workspace = true
 thiserror.workspace = true
 proptest.workspace = true
 
-# proptest pulls in getrandom, which needs an explicit backend on wasm32 (the
-# browser playground). Native targets are unaffected.
+# proptest pulls in getrandom, which needs a backend on wasm32; see .cargo/config.toml.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-getrandom = { version = "0.3", features = ["wasm_js"] }
+getrandom = "0.3"

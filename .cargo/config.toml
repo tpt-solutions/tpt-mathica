@@ -3,7 +3,7 @@
 # level, so give spawned threads (test harness, workers) a larger default stack.
 RUST_MIN_STACK = "67108864"
 
-# getrandom 0.3 needs its wasm backend selected by cfg on wasm32 (see the
-# counterexample crate's Cargo.toml).
+# getrandom 0.3 needs a backend selected by cfg on wasm32. "custom" makes the
+# playground crate supply the randomness (from the host page), so no wasm-bindgen.
 [target.wasm32-unknown-unknown]
-rustflags = ['--cfg=getrandom_backend="wasm_js"']
+rustflags = ['--cfg=getrandom_backend="custom"']
