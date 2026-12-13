@@ -95,8 +95,10 @@ pub enum Verdict {
 
 impl fmt::Display for Verdict {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // `Proved` comes from bounded enumeration only, never from the kernel, so
+        // the word states the bound instead of claiming a general proof.
         let word = match self {
-            Verdict::Proved { .. } => "PROVED",
+            Verdict::Proved { bound, .. } => return write!(f, "PROVED (bounded to {bound})"),
             Verdict::Disproved { .. } => "DISPROVED",
             Verdict::MissingAssumption { .. } => "MISSING_ASSUMPTION",
             Verdict::EdgeCaseFailure { .. } => "EDGE_CASE_FAILURE",
@@ -155,7 +157,8 @@ pub fn parse_challenge(src: &str) -> Result<Challenge, String> {
 
     for raw in src.lines() {
         let line = raw.trim();
-        if line.is_empty() {
+        // Blank lines and whole-line comments (`--` or `//`) carry no content.
+        if line.is_empty() || line.starts_with("--") || line.starts_with("//") {
             continue;
         }
         let lower = line.to_lowercase();
