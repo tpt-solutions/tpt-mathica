@@ -113,7 +113,8 @@ More examples, with expected results, are in [examples/README.md](examples/READM
 | --- | --- |
 | `check <file> [--db PATH]` | Check declarations and their proofs. `--db` records them in SQLite. |
 | `conjecture <expr> [--random [N]]` | Search for a counterexample to a conjecture. |
-| `mutate <expr> [--bound N]` | Generate rewritten variants and classify each one. |
+| `mutate <expr> [--bound N] [--db PATH]` | Generate rewritten variants and classify each one. `--db` records each candidate and its verdict in the conjecture bank. |
+| `bank list --db PATH` | List the conjectures recorded by `mutate --db`, with their proof, counterexample and failed-attempt counts. |
 | `challenge <file> [--bound N]` | Test a claim against its assumptions and axioms. |
 | `dsl <file> [--domain D]` | Translate an `econ`, `logic` or `crypto` spec and print it. |
 | `stress <file> [--domain D] [--bound N] [--cases N] [--width W]` | Stress-test properties and rules. |

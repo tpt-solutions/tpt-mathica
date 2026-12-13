@@ -36,8 +36,12 @@ tpt-mathica conjecture <expr> [--random [N]]
     Search for a counterexample. --random N uses randomized property testing
     with N cases (default 256).
 
-tpt-mathica mutate <expr> [--bound N]
-    Generate and classify rewritten variants.
+tpt-mathica mutate <expr> [--bound N] [--db PATH]
+    Generate and classify rewritten variants. --db records each candidate and
+    its verdict in the conjecture bank.
+
+tpt-mathica bank list --db PATH
+    List the conjectures recorded by mutate --db, with their history counts.
 
 tpt-mathica challenge <file> [--bound N]
     Challenge a claim against its assumptions and axioms.

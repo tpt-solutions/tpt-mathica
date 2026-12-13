@@ -15,6 +15,7 @@ mod dsl_cmd;
 mod lean_cmd;
 mod new_cmd;
 mod watch_cmd;
+mod bank_cmd;
 
 const DEFAULT_BOUND: u64 = 100;
 
@@ -35,6 +36,7 @@ fn real_main() {
         "lean" => lean_cmd::cmd_lean(&args[1..]),
         "new" => new_cmd::cmd_new(&args[1..]),
         "watch" => watch_cmd::cmd_watch(&args[1..]),
+        "bank" => bank_cmd::cmd_bank(&args[1..]),
         "--help" | "-h" | "help" => print_help(),
         "--version" | "-V" => println!("tpt-mathica {}", env!("CARGO_PKG_VERSION")),
         other => {
@@ -51,7 +53,7 @@ fn print_help() {
     println!("USAGE:");
     println!("  tpt-mathica check <file> [--db PATH]          type-check declarations and proof bodies");
     println!("  tpt-mathica conjecture <expr> [--random [N]]  search for a counterexample");
-    println!("  tpt-mathica mutate <expr> [--bound N]         generate and classify rewritten variants");
+    println!("  tpt-mathica mutate <expr> [--bound N] [--db PATH]  generate and classify rewritten variants");
     println!("  tpt-mathica challenge <file> [--bound N]      challenge a claim against its assumptions");
     println!("  tpt-mathica dsl <file> [--domain D]           translate an econ, logic or crypto spec");
     println!("  tpt-mathica stress <file> [--domain D] [--bound N] [--cases N] [--width W]");
@@ -60,6 +62,7 @@ fn print_help() {
     println!("                                                differential test of a Lean def against CMD");
     println!("  tpt-mathica lean import <lemmas.json> [--library PATH]");
     println!("                                                import Lean lemma statements (no proofs accepted)");
+    println!("  tpt-mathica bank list --db PATH               list conjectures recorded by mutate --db");
     println!("  tpt-mathica watch <file>                      re-check on save; print only changed verdicts");
     println!("  tpt-mathica new <econ|logic|crypto|theorem> [--out PATH] [--force]");
     println!("                                                write a commented starter file");
@@ -355,10 +358,15 @@ fn record_check(
 
 fn cmd_mutate(args: &[String]) {
     let mut bound: u64 = DEFAULT_BOUND;
+    let mut db_path: Option<String> = None;
     let mut expr_parts = Vec::new();
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
+            "--db" => {
+                db_path = args.get(i + 1).cloned();
+                i += 2;
+            }
             "--bound" => {
                 if let Some(next) = args.get(i + 1).and_then(|s| s.parse::<u64>().ok()) {
                     bound = next;
@@ -383,6 +391,13 @@ fn cmd_mutate(args: &[String]) {
 
     println!("Generating and classifying mutants (bound = {bound})...");
     let report = run_conjecture(&exp, bound);
+    if let Some(path) = &db_path {
+        if let Err(e) = bank_cmd::record_report(path, &input, &report, bound) {
+            eprintln!("cannot record candidates in {path}: {e}");
+            exit(1);
+        }
+        println!("recorded {} candidate(s) in {path}", report.candidates.len());
+    }
 
     let mut proved = 0;
     let mut disproved = 0;

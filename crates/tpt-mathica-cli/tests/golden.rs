@@ -218,3 +218,16 @@ fn bridge_without_python_agrees_and_disagrees_as_documented() {
     assert_eq!(bad.status.code(), Some(1), "{}{}", stdout(&bad), stderr(&bad));
     assert!(stdout(&bad).contains("minimal input: qty = 2, price = 5"), "{}", stdout(&bad));
 }
+
+#[test]
+fn mutate_records_candidates_in_the_bank() {
+    let db = temp_path("bank-golden.db");
+    let _ = std::fs::remove_file(&db);
+    let o = run(&["mutate", "forall n : nat, n + 0 = n", "--bound", "16", "--db", db.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(0), "{}{}", stdout(&o), stderr(&o));
+    let list = run(&["bank", "list", "--db", db.to_str().unwrap()]);
+    assert_eq!(list.status.code(), Some(0), "{}", stderr(&list));
+    let out = stdout(&list);
+    assert!(out.contains("forall n : nat, ((n + 0) = n)"), "{out}");
+    assert!(out.contains("candidate(s) recorded"), "{out}");
+}
