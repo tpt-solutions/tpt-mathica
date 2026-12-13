@@ -149,7 +149,12 @@ impl Translator {
                 self.env.push(name.clone());
                 let b = self.formula(body)?;
                 self.env.pop();
-                Some(format!("! [{name} : {sort}] : {b}"))
+                // A nat is an integer restricted to be non-negative.
+                if matches!(dom.as_ref(), Term::Nat) {
+                    Some(format!("! [{name} : {sort}] : (({name} >= 0) => {b})"))
+                } else {
+                    Some(format!("! [{name} : {sort}] : {b}"))
+                }
             }
             // Proposition domain: non-dependent implication `dom => body`.
             _ => {
@@ -178,7 +183,9 @@ impl Translator {
                         let op = match p {
                             Prim::Add => "$sum",
                             Prim::Mul => "$product",
-                            Prim::Sub => "$difference",
+                            // `$difference` does not truncate at zero, so nat
+                            // subtraction is outside this translation.
+                            Prim::Sub => return None,
                             _ => return None,
                         };
                         return Some(format!("{op}({l}, {r})"));
@@ -327,6 +334,18 @@ mod tests {
         let e = parse_expr("forall n : nat, n + 1").unwrap();
         let term = elaborate(&e).unwrap();
         assert!(to_tptp(&term).is_none());
+    }
+
+    #[test]
+    fn nat_quantifier_is_guarded_non_negative() {
+        let f = tptp_of("forall n : nat, n >= 0").unwrap();
+        assert!(f.contains("(X0 >= 0) =>") || f.contains(" >= 0) =>"), "got: {f}");
+    }
+
+    #[test]
+    fn nat_subtraction_is_not_translated() {
+        // `$difference` would not truncate at zero, so it must be refused.
+        assert!(tptp_of("forall n : nat, forall m : nat, n - m >= 0").is_none());
     }
 
     #[test]

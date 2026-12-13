@@ -16,6 +16,8 @@ define_language! {
         "+" = Add([Id; 2]),
         "*" = Mul([Id; 2]),
         "-" = Sub([Id; 2]),
+        "/" = Div([Id; 2]),
+        "%" = Mod([Id; 2]),
         ">" = Gt([Id; 2]),
         ">=" = Ge([Id; 2]),
         "<" = Lt([Id; 2]),
@@ -52,6 +54,8 @@ fn to_egg(t: &RcTerm, out: &mut RecExpr<MExpr>) -> Option<Id> {
                         Prim::Add => MExpr::Add([l, r]),
                         Prim::Mul => MExpr::Mul([l, r]),
                         Prim::Sub => MExpr::Sub([l, r]),
+                        Prim::Div => MExpr::Div([l, r]),
+                        Prim::Mod => MExpr::Mod([l, r]),
                         Prim::Gt => MExpr::Gt([l, r]),
                         Prim::Ge => MExpr::Ge([l, r]),
                         Prim::Lt => MExpr::Lt([l, r]),
@@ -89,6 +93,12 @@ fn egg_to_term(expr: &RecExpr<MExpr>, id: Id) -> RcTerm {
         }
         MExpr::Sub([l, r]) => {
             Term::app(Term::app(c(Prim::Sub), egg_to_term(expr, *l)), egg_to_term(expr, *r))
+        }
+        MExpr::Div([l, r]) => {
+            Term::app(Term::app(c(Prim::Div), egg_to_term(expr, *l)), egg_to_term(expr, *r))
+        }
+        MExpr::Mod([l, r]) => {
+            Term::app(Term::app(c(Prim::Mod), egg_to_term(expr, *l)), egg_to_term(expr, *r))
         }
         MExpr::Gt([l, r]) => {
             Term::app(Term::app(c(Prim::Gt), egg_to_term(expr, *l)), egg_to_term(expr, *r))

@@ -35,6 +35,65 @@ impl Default for SmtConfig {
     }
 }
 
+impl SmtConfig {
+    /// cvc5 reading SMT-LIB2 from stdin. `--produce-models` is needed for the
+    /// `(get-model)` command; without it cvc5 still prints `sat`/`unsat`, but
+    /// adds an error line.
+    pub fn cvc5() -> Self {
+        SmtConfig {
+            binary: "cvc5".to_string(),
+            timeout_secs: 15,
+            extra_args: vec![
+                "--lang".to_string(),
+                "smt2".to_string(),
+                "--produce-models".to_string(),
+            ],
+        }
+    }
+}
+
+/// Result of running several solvers on the same statement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CrossCheck {
+    /// Every solver that answered agreed on this verdict.
+    Agreed(SmtOutcome),
+    /// Solvers returned contradictory verdicts (`Proved` vs `Disproved`).
+    /// Treated as untrusted: nothing is accepted from this.
+    Conflict,
+    /// No solver answered definitively.
+    Inconclusive,
+}
+
+/// Run each solver in turn and combine their verdicts. `Proved` is returned
+/// only when no solver disagrees; a `Proved`/`Disproved` split is a `Conflict`.
+pub fn cross_check(term: &RcTerm, cfgs: &[SmtConfig]) -> CrossCheck {
+    let mut verdicts = Vec::new();
+    for cfg in cfgs {
+        if let v @ (SmtOutcome::Proved | SmtOutcome::Disproved { .. }) = prove_smt(term, cfg) {
+            verdicts.push(v);
+        }
+    }
+    let proved = verdicts.iter().any(|v| matches!(v, SmtOutcome::Proved));
+    let disproved = verdicts
+        .iter()
+        .any(|v| matches!(v, SmtOutcome::Disproved { .. }));
+    match (proved, disproved) {
+        (true, true) => CrossCheck::Conflict,
+        (true, false) => CrossCheck::Agreed(SmtOutcome::Proved),
+        (false, true) => {
+            let model = verdicts
+                .into_iter()
+                .find_map(|v| match v {
+                    SmtOutcome::Disproved { model } => Some(model),
+                    _ => None,
+                })
+                .unwrap_or_default();
+            CrossCheck::Agreed(SmtOutcome::Disproved { model })
+        }
+        (false, false) => CrossCheck::Inconclusive,
+    }
+}
+
 /// Verdict returned by the SMT oracle.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SmtOutcome {
@@ -135,7 +194,13 @@ impl Translator {
                 self.env.push(name.clone());
                 let b = self.formula(body)?;
                 self.env.pop();
-                Some(format!("(forall (({name} {sort})) {b})"))
+                // A nat is an Int restricted to be non-negative: without this
+                // guard the solver would quantify over all integers.
+                if matches!(dom.as_ref(), Term::Nat) {
+                    Some(format!("(forall (({name} {sort})) (=> (>= {name} 0) {b}))"))
+                } else {
+                    Some(format!("(forall (({name} {sort})) {b})"))
+                }
             }
             _ => {
                 let d = self.formula(dom)?;
@@ -162,7 +227,22 @@ impl Translator {
                         let op = match p {
                             Prim::Add => "+",
                             Prim::Mul => "*",
-                            Prim::Sub => "-",
+                            // Nat subtraction truncates at zero in the kernel.
+                            Prim::Sub => {
+                                return Some(format!(
+                                    "(ite (>= (- {l} {r}) 0) (- {l} {r}) 0)"
+                                ))
+                            }
+                            // Lean semantics: n / 0 = 0 and n % 0 = n. SMT-LIB
+                            // leaves `div`/`mod` by zero unspecified, so guard it.
+                            // For non-negative operands `div`/`mod` agree with
+                            // floor division and remainder.
+                            Prim::Div => {
+                                return Some(format!("(ite (= {r} 0) 0 (div {l} {r}))"))
+                            }
+                            Prim::Mod => {
+                                return Some(format!("(ite (= {r} 0) {l} (mod {l} {r}))"))
+                            }
                             _ => return None,
                         };
                         return Some(format!("({op} {l} {r})"));
@@ -345,6 +425,103 @@ mod tests {
         let e = parse_expr("forall n : nat, n + 1").unwrap();
         let term = elaborate(&e).unwrap();
         assert!(to_smtlib(&term).is_none());
+    }
+
+    /// Run a solver on a statement. Returns `None` (and the caller skips) when
+    /// that solver is not installed.
+    fn solver_verdict(cfg: &SmtConfig, src: &str) -> Option<SmtOutcome> {
+        let term = elaborate(&parse_expr(src).unwrap()).unwrap();
+        match prove_smt(&term, cfg) {
+            SmtOutcome::Unavailable => None,
+            v => Some(v),
+        }
+    }
+
+    fn solvers() -> Vec<SmtConfig> {
+        vec![SmtConfig::default(), SmtConfig::cvc5()]
+    }
+
+    #[test]
+    fn solvers_prove_nat_nonnegativity() {
+        // Before the non-negativity guard, solvers saw this as a claim over all Ints.
+        for cfg in solvers() {
+            let Some(v) = solver_verdict(&cfg, "forall n : nat, n >= 0") else { continue };
+            assert_eq!(v, SmtOutcome::Proved, "solver {}", cfg.binary);
+        }
+    }
+
+    #[test]
+    fn solvers_respect_truncated_nat_subtraction() {
+        // Kernel `-` saturates at zero, so `n - m >= 0` holds for all nats.
+        for cfg in solvers() {
+            let Some(v) = solver_verdict(&cfg, "forall n : nat, forall m : nat, n - m >= 0")
+            else {
+                continue;
+            };
+            assert_eq!(v, SmtOutcome::Proved, "solver {}", cfg.binary);
+        }
+    }
+
+    #[test]
+    fn solvers_disprove_false_arithmetic_with_model() {
+        for cfg in solvers() {
+            let Some(v) = solver_verdict(&cfg, "forall n : nat, n > 0 -> n * n > n") else {
+                continue;
+            };
+            match v {
+                SmtOutcome::Disproved { .. } => {}
+                other => panic!("solver {}: expected Disproved, got {other:?}", cfg.binary),
+            }
+        }
+    }
+
+    #[test]
+    fn solvers_follow_lean_division_by_zero() {
+        // n / 0 = 0 and n % 0 = n, and the remainder bound when the divisor is non-zero.
+        let cases = [
+            ("forall n : nat, n / 0 = 0", SmtOutcome::Proved),
+            ("forall n : nat, n % 0 = n", SmtOutcome::Proved),
+            (
+                "forall n : nat, forall m : nat, (m = 0) or (n % m < m)",
+                SmtOutcome::Proved,
+            ),
+        ];
+        for cfg in solvers() {
+            for (src, expected) in &cases {
+                let Some(v) = solver_verdict(&cfg, src) else { continue };
+                assert_eq!(&v, expected, "solver {}: {src}", cfg.binary);
+            }
+        }
+    }
+
+    #[test]
+    fn solvers_disprove_false_division_claim() {
+        for cfg in solvers() {
+            let Some(v) = solver_verdict(&cfg, "forall n : nat, n / 2 = n") else { continue };
+            assert!(
+                matches!(v, SmtOutcome::Disproved { .. }),
+                "solver {}: got {v:?}",
+                cfg.binary
+            );
+        }
+    }
+
+    #[test]
+    fn cross_check_agrees_or_is_inconclusive() {
+        let term = elaborate(&parse_expr("forall n : nat, n >= 0").unwrap()).unwrap();
+        let cfgs = solvers();
+        let available: Vec<_> = cfgs
+            .iter()
+            .filter(|c| prove_smt(&term, c) != SmtOutcome::Unavailable)
+            .cloned()
+            .collect();
+        if available.is_empty() {
+            return;
+        }
+        assert_eq!(
+            cross_check(&term, &available),
+            CrossCheck::Agreed(SmtOutcome::Proved)
+        );
     }
 
     #[test]
