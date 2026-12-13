@@ -3,14 +3,16 @@
 use std::collections::HashSet;
 use std::process::exit;
 
-use tpt_mathica_elaborator::elaborate;
-use tpt_mathica_kernel::{infer, Context};
-use tpt_mathica_parser::ast::{Decl, Exp};
-use tpt_mathica_parser::{parse_decls, parse_expr};
 use tpt_mathica_challenge::{parse_challenge, run as run_challenge};
 use tpt_mathica_conjecture::{run as run_conjecture, Verdict};
+use tpt_mathica_database::{Db, ObjectKind};
+use tpt_mathica_elaborator::{check_program, elaborate};
+use tpt_mathica_parser::ast::{Decl, Exp};
+use tpt_mathica_parser::{parse_decls, parse_expr};
 
 mod dsl_cmd;
+mod lean_cmd;
+mod new_cmd;
 
 const DEFAULT_BOUND: u64 = 100;
 
@@ -28,7 +30,10 @@ fn real_main() {
         "dsl" => dsl_cmd::cmd_dsl(&args[1..]),
         "stress" => dsl_cmd::cmd_stress(&args[1..]),
         "bridge" => dsl_cmd::cmd_bridge(&args[1..]),
-        "--help" | "-h" => print_help(),
+        "lean" => lean_cmd::cmd_lean(&args[1..]),
+        "new" => new_cmd::cmd_new(&args[1..]),
+        "--help" | "-h" | "help" => print_help(),
+        "--version" | "-V" => println!("tpt-mathica {}", env!("CARGO_PKG_VERSION")),
         other => {
             eprintln!("unknown subcommand: {other}");
             print_help();
@@ -41,18 +46,33 @@ fn print_help() {
     println!("tpt-mathica - mathematical reasoning lab");
     println!();
     println!("USAGE:");
-    println!("  tpt-mathica conjecture <expr> [--random [N]]   search for a counterexample");
-    println!("  tpt-mathica mutate <expr> [--bound N]          generate & classify mutants (spec §7.7, §12)");
-    println!("  tpt-mathica check <file>                     type-check declarations");
-    println!("  tpt-mathica challenge <file> [--bound N]      challenge a claim against assumptions (spec §8)");
-    println!("  tpt-mathica dsl <file> [--domain D]            translate an econ/logic/crypto spec and print it");
+    println!("  tpt-mathica check <file> [--db PATH]          type-check declarations and proof bodies");
+    println!("  tpt-mathica conjecture <expr> [--random [N]]  search for a counterexample");
+    println!("  tpt-mathica mutate <expr> [--bound N]         generate and classify rewritten variants");
+    println!("  tpt-mathica challenge <file> [--bound N]      challenge a claim against its assumptions");
+    println!("  tpt-mathica dsl <file> [--domain D]           translate an econ, logic or crypto spec");
     println!("  tpt-mathica stress <file> [--domain D] [--bound N] [--cases N] [--width W]");
-    println!("                                                 stress-test properties and rules (exit 1 on failure)");
-    println!("  tpt-mathica bridge <spec.lean> --fn NAME --exec \"CMD\" [--cases N] [--width W]");
-    println!("                                                 differential test of a Lean def against CMD (exit 1 on mismatch)");
+    println!("                                                stress-test properties and rules");
+    println!("  tpt-mathica bridge <spec.lean> --fn NAME --exec \"CMD\" [--cases N] [--width W] [--timeout MS]");
+    println!("                                                differential test of a Lean def against CMD");
+    println!("  tpt-mathica lean import <lemmas.json> [--library PATH]");
+    println!("                                                import Lean lemma statements (no proofs accepted)");
+    println!("  tpt-mathica new <econ|logic|crypto|theorem> [--out PATH] [--force]");
+    println!("                                                write a commented starter file");
+    println!("  tpt-mathica --version");
     println!();
     println!("OPTIONS:");
-    println!("  --random [N]   use randomized property testing (N cases, default 256)");
+    println!("  --random [N]   randomized property testing for conjecture (N cases, default 256)");
+    println!("  --db PATH      record checked declarations and failures in a SQLite database (check)");
+    println!("  --bound N      search bound for enumeration (default {DEFAULT_BOUND})");
+    println!();
+    println!("EXIT CODES:");
+    println!("  0  success: everything checked, or no counterexample found");
+    println!("  1  a check failed: a declaration, property, or spec mismatch");
+    println!("  2  usage error: bad arguments or an unknown command");
+    println!("  3  the check could not run: the bridge's implementation or spec could not be executed");
+    println!();
+    println!("Example files: examples/ (see examples/README.md)");
 }
 
 /// Parse `conjecture` arguments into the conjecture expression and any flags.
@@ -128,6 +148,10 @@ fn cmd_conjecture(args: &[String]) {
             let repairs = tpt_mathica_counterexample::suggest_repairs(&exp, DEFAULT_BOUND);
             if repairs.is_empty() {
                 println!("  (none found within bound)");
+                println!(
+                    "  note: repairs only strengthen a numeric hypothesis such as `x > k`. Either this conjecture has none, or no variant passed the bound."
+                );
+                println!("  Try `tpt-mathica mutate` for rewritten variants.");
             } else {
                 for r in &repairs {
                     println!("  {r}");
@@ -200,11 +224,32 @@ fn free_vars_inner(exp: &Exp, bound: &mut HashSet<String>, out: &mut Vec<String>
 }
 
 fn cmd_check(args: &[String]) {
-    if args.is_empty() {
+    let mut file: Option<String> = None;
+    let mut db_path: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--db" => {
+                let Some(p) = args.get(i + 1) else {
+                    eprintln!("--db needs a path");
+                    exit(2);
+                };
+                db_path = Some(p.clone());
+                i += 2;
+            }
+            other => {
+                if file.is_none() {
+                    file = Some(other.to_string());
+                }
+                i += 1;
+            }
+        }
+    }
+    let Some(path) = file else {
         eprintln!("check: expected a file path");
         exit(2);
-    }
-    let path = &args[0];
+    };
+    let path = &path;
     let src = match std::fs::read_to_string(path) {
         Ok(s) => s,
         Err(err) => {
@@ -212,26 +257,81 @@ fn cmd_check(args: &[String]) {
             exit(1);
         }
     };
-    let decls = match parse_decls(&src) {
-        Ok(d) => d,
+    // `check_program` is the shared checker (also used by the LSP): it checks
+    // theorem proof bodies through the kernel and unfolds earlier definitions.
+    let results = match check_program(&src) {
+        Ok(r) => r,
         Err(err) => {
             eprintln!("parse error: {err}");
             exit(1);
         }
     };
-    let mut ctx = Context::new();
     let mut ok = true;
-    for decl in &decls {
-        if let Err(err) = check_decl(&mut ctx, decl) {
-            ok = false;
-            eprintln!("  [FAIL] {name}: {err}", name = decl_name(decl));
-        } else {
-            println!("  [OK]   {name}", name = decl_name(decl));
+    for (name, result) in &results {
+        match result {
+            Ok(()) => println!("  [OK]   {name}"),
+            Err(err) => {
+                ok = false;
+                eprintln!("  [FAIL] {name}: {err}");
+            }
         }
+    }
+    if let Some(db_path) = db_path {
+        if let Err(err) = record_check(&db_path, path, &src, &results) {
+            eprintln!("cannot record results in {db_path}: {err}");
+            exit(1);
+        }
+        println!("recorded {} declaration(s) in {db_path}", results.len());
     }
     if !ok {
         exit(1);
     }
+}
+
+/// Store each declaration of a checked file, and each failure, in the database.
+/// `results` comes from `check_program`, which yields one entry per declaration
+/// in source order, so the two lists line up by index.
+fn record_check(
+    db_path: &str,
+    source: &str,
+    src: &str,
+    results: &[(String, Result<(), String>)],
+) -> Result<(), String> {
+    let mut db = Db::open(std::path::Path::new(db_path)).map_err(|e| e.to_string())?;
+    db.init().map_err(|e| e.to_string())?;
+    let decls = parse_decls(src)?;
+    for (decl, (_, result)) in decls.iter().zip(results) {
+        let (kind, name, statement, body) = match decl {
+            Decl::Theorem { name, ty, body } => {
+                (ObjectKind::Theorem, name, ty.to_string(), Some(body.to_string()))
+            }
+            Decl::Definition { name, ty, body } => {
+                (ObjectKind::Definition, name, ty.to_string(), Some(body.to_string()))
+            }
+            Decl::Conjecture { name, ty } => (ObjectKind::Conjecture, name, ty.to_string(), None),
+        };
+        // Names are unique per database. A re-run of the same declaration reuses
+        // its row, so failures accumulate as a history. A changed declaration is
+        // an error, because the stored statement would otherwise be stale.
+        let id = match db.get_object(name).map_err(|e| e.to_string())? {
+            Some(existing) => {
+                if existing.statement != statement || existing.body != body {
+                    return Err(format!(
+                        "`{name}` is already recorded with a different statement or body; use a new --db file or rename it"
+                    ));
+                }
+                existing.id
+            }
+            None => db
+                .insert_object(kind, name, &statement, body.as_deref(), source)
+                .map_err(|e| e.to_string())?,
+        };
+        if let Err(err) = result {
+            db.insert_failed_attempt(id, "check", err)
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
 }
 
 fn cmd_mutate(args: &[String]) {
@@ -267,6 +367,7 @@ fn cmd_mutate(args: &[String]) {
 
     let mut proved = 0;
     let mut disproved = 0;
+    let mut survived = 0;
     let mut unknown = 0;
     for c in &report.candidates {
         match &c.verdict {
@@ -276,20 +377,28 @@ fn cmd_mutate(args: &[String]) {
                 let v = vals.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(", ");
                 println!("  [DISPROVED] ({}) {}  <- counterexample: {v}", c.rule.name(), c.expr);
             }
+            Verdict::NoCounterexample { bound } => {
+                survived += 1;
+                println!(
+                    "  [NO COUNTEREXAMPLE to {bound}, not proved] ({}) {}",
+                    c.rule.name(),
+                    c.expr
+                );
+            }
             Verdict::Unknown => unknown += 1,
         }
     }
-    // Show the proved mutants compactly (they are the "surviving" repairs).
     println!();
-    println!("Provable mutants ({}):", proved);
+    println!("Certified proofs ({proved}):");
     for c in report.proved() {
         println!("  [PROVED] ({}) {}", c.rule.name(), c.expr);
     }
     println!();
     println!(
-        "Summary: {} candidates | {} proved | {} disproved | {} unknown",
+        "Summary: {} candidates | {} proved | {} no counterexample (bounded, not proved) | {} disproved | {} unknown",
         report.candidates.len(),
         proved,
+        survived,
         disproved,
         unknown
     );
@@ -343,36 +452,6 @@ fn cmd_challenge(args: &[String]) {
         .join()
         .unwrap();
     println!("{report}");
-}
-
-fn decl_name(decl: &Decl) -> &str {
-    match decl {
-        Decl::Theorem { name, .. } | Decl::Definition { name, .. } | Decl::Conjecture { name, .. } => name,
-    }
-}
-
-fn check_decl(ctx: &mut Context, decl: &Decl) -> Result<(), String> {
-    match decl {
-        Decl::Theorem { ty, .. } | Decl::Conjecture { ty, .. } => {
-            let t = elaborate(ty)?;
-            let inferred = infer(ctx, &t).map_err(|e| e.to_string())?;
-            if !matches!(inferred.as_ref(), tpt_mathica_kernel::term::Term::Sort(_)) {
-                return Err(format!("statement is not a proposition/type: {inferred:?}"));
-            }
-            Ok(())
-        }
-        Decl::Definition { ty, body, .. } => {
-            let t_body = elaborate(body)?;
-            let inferred = infer(ctx, &t_body).map_err(|e| e.to_string())?;
-            let t_ty = elaborate(ty)?;
-            if !tpt_mathica_kernel::normalize::def_eq(&inferred, &t_ty) {
-                return Err(format!(
-                    "definition body has type {inferred:?}, expected {t_ty:?}"
-                ));
-            }
-            Ok(())
-        }
-    }
 }
 
 /// Kernel traversals recurse once per numeral level, so bounded searches can

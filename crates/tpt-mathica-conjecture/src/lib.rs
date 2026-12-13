@@ -34,6 +34,9 @@ pub enum Verdict {
     Proved,
     /// Falsified: a concrete counterexample was found within the search bound.
     Disproved(Vec<DomValue>),
+    /// No counterexample up to the search bound, but no certified proof either.
+    /// This is bounded evidence only, so it is not a proof.
+    NoCounterexample { bound: u64 },
     /// Neither proven nor falsified within the available automation.
     Unknown,
 }
@@ -144,13 +147,13 @@ fn classify(m: &Mutant, bound: u64) -> Candidate {
             verdict: Verdict::Unknown,
         },
         SearchOutcome::Exhausted => {
-            // No counterexample up to `bound` and not proven: genuinely unknown
-            // to the current automation (bounded search cannot prove a universal).
+            // No counterexample up to `bound` and not certified: bounded evidence
+            // only, since a bounded search cannot prove a universal statement.
             Candidate {
                 expr: m.expr.clone(),
                 rule: m.rule,
                 description: m.description.clone(),
-                verdict: Verdict::Unknown,
+                verdict: Verdict::NoCounterexample { bound },
             }
         }
     }

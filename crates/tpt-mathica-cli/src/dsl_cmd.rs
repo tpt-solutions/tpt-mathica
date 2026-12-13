@@ -292,8 +292,10 @@ pub fn cmd_bridge(args: &[String]) {
             exit(1);
         }
         BridgeVerdict::Failed(msg) => {
-            eprintln!("{}: {msg}", rep.function);
-            exit(1);
+            // Exit 3, not 1: the implementation could not be run or the spec could
+            // not be evaluated. This is not a disagreement between them.
+            eprintln!("{}: could not complete the check: {msg}", rep.function);
+            exit(3);
         }
     }
 }

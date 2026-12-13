@@ -25,7 +25,3 @@ tpt-mathica-dsl.workspace = true
 tpt-mathica-bridge.workspace = true
 tpt-mathica-automation.workspace = true
 tpt-mathica-lean-interop.workspace = true
-tpt-mathica-tactics.workspace = true
-thiserror.workspace = true
-tracing.workspace = true
-tracing-subscriber.workspace = true
