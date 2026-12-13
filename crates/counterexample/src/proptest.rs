@@ -15,6 +15,11 @@ use kernel::term::Term;
 use proptest::test_runner::{Config, RngSeed, TestCaseError, TestRunner};
 
 use crate::search::{DomValue, SearchOutcome};
+/// Largest `Nat` value the random search will sample. Numerals are unary
+/// `Succ` chains; the test and worker threads get a larger stack through
+/// `.cargo/config.toml` (`RUST_MIN_STACK`), so this stays at the exhaustive
+/// search bound.
+const MAX_SAMPLE: u64 = 100;
 
 /// Search `term` for a counterexample by randomized property testing.
 ///
@@ -41,7 +46,9 @@ pub fn proptest_search(term: &RcTerm, cases: u32, seed: Option<u64>) -> SearchOu
     }
 
     let mut runner = TestRunner::new(config);
-    let strategy = proptest::arbitrary::any::<u64>();
+    // Numerals are unary `Succ` chains (`Term::nat`), so sampling an unbounded
+    // u64 would try to build billions of nodes. Keep samples small.
+    let strategy = 0u64..=MAX_SAMPLE;
     let result = runner.run(&strategy, |n| {
         let inst = subst(&body, &Term::nat(n), 0);
         let prop = normalize(&inst);

@@ -68,7 +68,11 @@ fn instantiate(term: &RcTerm, values: &[DomValue]) -> RcTerm {
             DomValue::Nat(n) => Term::nat(*n),
             DomValue::Bool(b) => Term::bool(*b),
         };
-        cur = subst(&cur, &val, 0);
+        // Strip one outer binder and substitute its value into the body.
+        cur = match cur.as_ref() {
+            Pi { body, .. } => subst(body, &val, 0),
+            _ => subst(&cur, &val, 0),
+        };
     }
     cur
 }
@@ -134,23 +138,30 @@ pub fn search(term: &RcTerm, bound: u64) -> SearchOutcome {
 /// counterexample (spec section 13). Returns `None` when the proposition is too
 /// complex to render.
 pub fn explain(term: &RcTerm, values: &[DomValue]) -> Option<String> {
-    let prop = normalize(&instantiate(term, values));
-    explain_term(&prop)
+    // Do not normalize the whole proposition first: that would collapse the
+    // comparisons to bare truth values before they can be rendered.
+    explain_term(&instantiate(term, values))
 }
 
 fn explain_term(t: &RcTerm) -> Option<String> {
-    let t = normalize(t);
+    // Comparisons are rendered from the *unnormalized* term so the operands
+    // stay readable (`1 > 0`) rather than collapsing to a bare truth value.
     match t.as_ref() {
-        Const(kernel::term::Prim::BTrue) => Some("true".to_string()),
-        Const(kernel::term::Prim::BFalse) => Some("false".to_string()),
         Pi { dom, body } => {
-            // Implication / arrow: "<hypothesis> is <t>; <consequent> is <t>"
+            // Implication / arrow: "<hypothesis>; <consequent>"
             let d = explain_term(dom)?;
             let b = explain_term(body)?;
             Some(format!("{d}; {b}"))
         }
-        App { .. } => explain_app(&t),
-        _ => None,
+        App { .. } => explain_app(t),
+        _ => {
+            let n = normalize(t);
+            match n.as_ref() {
+                Const(kernel::term::Prim::BTrue) => Some("true".to_string()),
+                Const(kernel::term::Prim::BFalse) => Some("false".to_string()),
+                _ => None,
+            }
+        }
     }
 }
 
