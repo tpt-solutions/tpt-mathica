@@ -1,22 +1,22 @@
 [workspace]
 resolver = "2"
 members = [
-  "crates/dsl",
-  "crates/bridge",
-  "crates/kernel",
-  "crates/parser",
-  "crates/elaborator",
-  "crates/tactics",
-  "crates/automation",
-  "crates/counterexample",
-  "crates/conjecture",
-  "crates/database",
-  "crates/challenge",
-  "crates/lsp",
-  "crates/cli",
-  "crates/lean_interop",
-  "crates/benchmarks",
-  "crates/library",
+  "crates/tpt-mathica-dsl",
+  "crates/tpt-mathica-bridge",
+  "crates/tpt-mathica-kernel",
+  "crates/tpt-mathica-parser",
+  "crates/tpt-mathica-elaborator",
+  "crates/tpt-mathica-tactics",
+  "crates/tpt-mathica-automation",
+  "crates/tpt-mathica-counterexample",
+  "crates/tpt-mathica-conjecture",
+  "crates/tpt-mathica-database",
+  "crates/tpt-mathica-challenge",
+  "crates/tpt-mathica-lsp",
+  "crates/tpt-mathica-cli",
+  "crates/tpt-mathica-lean-interop",
+  "crates/tpt-mathica-benchmarks",
+  "crates/tpt-mathica-library",
 ]
 
 [workspace.package]
@@ -40,16 +40,16 @@ egg = "0.9"
 rusqlite = { version = "0.31", features = ["bundled"] }
 proptest = "1"
 
-kernel = { path = "crates/kernel" }
-lean_interop = { path = "crates/lean_interop" }
-parser = { path = "crates/parser" }
-elaborator = { path = "crates/elaborator" }
-tactics = { path = "crates/tactics" }
-automation = { path = "crates/automation" }
-counterexample = { path = "crates/counterexample" }
-dsl = { path = "crates/dsl" }
-bridge = { path = "crates/bridge" }
-conjecture = { path = "crates/conjecture" }
-database = { path = "crates/database" }
-challenge = { path = "crates/challenge" }
+tpt-mathica-kernel = { path = "crates/tpt-mathica-kernel" }
+tpt-mathica-lean-interop = { path = "crates/tpt-mathica-lean-interop" }
+tpt-mathica-parser = { path = "crates/tpt-mathica-parser" }
+tpt-mathica-elaborator = { path = "crates/tpt-mathica-elaborator" }
+tpt-mathica-tactics = { path = "crates/tpt-mathica-tactics" }
+tpt-mathica-automation = { path = "crates/tpt-mathica-automation" }
+tpt-mathica-counterexample = { path = "crates/tpt-mathica-counterexample" }
+tpt-mathica-dsl = { path = "crates/tpt-mathica-dsl" }
+tpt-mathica-bridge = { path = "crates/tpt-mathica-bridge" }
+tpt-mathica-conjecture = { path = "crates/tpt-mathica-conjecture" }
+tpt-mathica-database = { path = "crates/tpt-mathica-database" }
+tpt-mathica-challenge = { path = "crates/tpt-mathica-challenge" }
 

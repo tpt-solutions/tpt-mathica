@@ -60,31 +60,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
-name = "automation"
-version = "0.1.0"
-dependencies = [
- "egg",
- "elaborator",
- "kernel",
- "parser",
- "tactics",
- "thiserror",
-]
-
-[[package]]
-name = "benchmarks"
-version = "0.1.0"
-dependencies = [
- "automation",
- "challenge",
- "counterexample",
- "elaborator",
- "kernel",
- "lsp",
- "parser",
-]
-
-[[package]]
 name = "bit-set"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -121,16 +96,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bridge"
-version = "0.1.0"
-dependencies = [
- "counterexample",
- "lean_interop",
- "parser",
- "thiserror",
-]
-
-[[package]]
 name = "byteorder"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -159,60 +124,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
 
 [[package]]
-name = "challenge"
-version = "0.1.0"
-dependencies = [
- "elaborator",
- "kernel",
- "parser",
- "thiserror",
-]
-
-[[package]]
-name = "cli"
-version = "0.1.0"
-dependencies = [
- "automation",
- "bridge",
- "challenge",
- "conjecture",
- "counterexample",
- "database",
- "dsl",
- "elaborator",
- "kernel",
- "lean_interop",
- "parser",
- "tactics",
- "thiserror",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "conjecture"
-version = "0.1.0"
-dependencies = [
- "automation",
- "counterexample",
- "elaborator",
- "kernel",
- "parser",
- "thiserror",
-]
-
-[[package]]
-name = "counterexample"
-version = "0.1.0"
-dependencies = [
- "elaborator",
- "kernel",
- "parser",
- "proptest",
- "thiserror",
-]
-
-[[package]]
 name = "dashmap"
 version = "5.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -226,16 +137,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "database"
-version = "0.1.0"
-dependencies = [
- "rusqlite",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
 name = "displaydoc"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -244,15 +145,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.3",
-]
-
-[[package]]
-name = "dsl"
-version = "0.1.0"
-dependencies = [
- "counterexample",
- "parser",
- "thiserror",
 ]
 
 [[package]]
@@ -270,15 +162,6 @@ dependencies = [
  "smallvec",
  "symbol_table",
  "symbolic_expressions",
- "thiserror",
-]
-
-[[package]]
-name = "elaborator"
-version = "0.1.0"
-dependencies = [
- "kernel",
- "parser",
  "thiserror",
 ]
 
@@ -637,43 +520,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
-name = "kernel"
-version = "0.1.0"
-dependencies = [
- "hashbrown 0.14.5",
- "im",
- "thiserror",
-]
-
-[[package]]
 name = "lazy_static"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe"
 
 [[package]]
-name = "lean_interop"
-version = "0.1.0"
-dependencies = [
- "parser",
- "serde",
- "serde_json",
- "thiserror",
- "tracing",
-]
-
-[[package]]
 name = "libc"
 version = "0.2.189"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3eaf3ede3fee6db1a4c2ee091bf8a8b4dccdc6d17f656fb07896ee72867612f2"
-
-[[package]]
-name = "library"
-version = "0.1.0"
-dependencies = [
- "kernel",
-]
 
 [[package]]
 name = "libsqlite3-sys"
@@ -712,22 +568,6 @@ name = "log"
 version = "0.4.33"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0ceec5bc11778974d1bcb055b18002eba7f4b3518b6a0081b3af5f21666da9ad"
-
-[[package]]
-name = "lsp"
-version = "0.1.0"
-dependencies = [
- "automation",
- "counterexample",
- "database",
- "elaborator",
- "kernel",
- "parser",
- "serde",
- "tokio",
- "tower-lsp",
- "tracing",
-]
 
 [[package]]
 name = "lsp-types"
@@ -783,13 +623,6 @@ dependencies = [
  "redox_syscall",
  "smallvec",
  "windows-link",
-]
-
-[[package]]
-name = "parser"
-version = "0.1.0"
-dependencies = [
- "thiserror",
 ]
 
 [[package]]
@@ -1163,14 +996,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tactics"
-version = "0.1.0"
-dependencies = [
- "kernel",
- "thiserror",
-]
-
-[[package]]
 name = "tempfile"
 version = "3.27.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1304,6 +1129,181 @@ name = "tower-service"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3"
+
+[[package]]
+name = "tpt-mathica-automation"
+version = "0.1.0"
+dependencies = [
+ "egg",
+ "thiserror",
+ "tpt-mathica-elaborator",
+ "tpt-mathica-kernel",
+ "tpt-mathica-parser",
+ "tpt-mathica-tactics",
+]
+
+[[package]]
+name = "tpt-mathica-benchmarks"
+version = "0.1.0"
+dependencies = [
+ "tpt-mathica-automation",
+ "tpt-mathica-challenge",
+ "tpt-mathica-counterexample",
+ "tpt-mathica-elaborator",
+ "tpt-mathica-kernel",
+ "tpt-mathica-lsp",
+ "tpt-mathica-parser",
+]
+
+[[package]]
+name = "tpt-mathica-bridge"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "tpt-mathica-counterexample",
+ "tpt-mathica-lean-interop",
+ "tpt-mathica-parser",
+]
+
+[[package]]
+name = "tpt-mathica-challenge"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "tpt-mathica-elaborator",
+ "tpt-mathica-kernel",
+ "tpt-mathica-parser",
+]
+
+[[package]]
+name = "tpt-mathica-cli"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "tpt-mathica-automation",
+ "tpt-mathica-bridge",
+ "tpt-mathica-challenge",
+ "tpt-mathica-conjecture",
+ "tpt-mathica-counterexample",
+ "tpt-mathica-database",
+ "tpt-mathica-dsl",
+ "tpt-mathica-elaborator",
+ "tpt-mathica-kernel",
+ "tpt-mathica-lean-interop",
+ "tpt-mathica-parser",
+ "tpt-mathica-tactics",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "tpt-mathica-conjecture"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "tpt-mathica-automation",
+ "tpt-mathica-counterexample",
+ "tpt-mathica-elaborator",
+ "tpt-mathica-kernel",
+ "tpt-mathica-parser",
+]
+
+[[package]]
+name = "tpt-mathica-counterexample"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "thiserror",
+ "tpt-mathica-elaborator",
+ "tpt-mathica-kernel",
+ "tpt-mathica-parser",
+]
+
+[[package]]
+name = "tpt-mathica-database"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "tpt-mathica-dsl"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "tpt-mathica-counterexample",
+ "tpt-mathica-parser",
+]
+
+[[package]]
+name = "tpt-mathica-elaborator"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "tpt-mathica-kernel",
+ "tpt-mathica-parser",
+]
+
+[[package]]
+name = "tpt-mathica-kernel"
+version = "0.1.0"
+dependencies = [
+ "hashbrown 0.14.5",
+ "im",
+ "thiserror",
+]
+
+[[package]]
+name = "tpt-mathica-lean-interop"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tpt-mathica-parser",
+ "tracing",
+]
+
+[[package]]
+name = "tpt-mathica-library"
+version = "0.1.0"
+dependencies = [
+ "tpt-mathica-kernel",
+]
+
+[[package]]
+name = "tpt-mathica-lsp"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tokio",
+ "tower-lsp",
+ "tpt-mathica-automation",
+ "tpt-mathica-counterexample",
+ "tpt-mathica-database",
+ "tpt-mathica-elaborator",
+ "tpt-mathica-kernel",
+ "tpt-mathica-parser",
+ "tracing",
+]
+
+[[package]]
+name = "tpt-mathica-parser"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
+name = "tpt-mathica-tactics"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "tpt-mathica-kernel",
+]
 
 [[package]]
 name = "tracing"
