@@ -24,8 +24,8 @@ subprocess calls via SMT-LIB2 text rather than native bindings.
 
 ## Phase 3 — Automation Orchestrator (B)
 - [x] `egg`-based equality saturation / simplification (spec §7.5)
-- [ ] Subprocess-based ATP integration (Vampire/E, import TSTP output)
-  - NOTE: SZS verdicts are parsed; TSTP proof import is not implemented. E 3.0.03 is installed in WSL (Ubuntu-24.04, Debian package), but that build asserts in `sat_solver_init` on trivial problems, so no proof has run through it. E is pure FOF and rejects `$int` and `>`, so nat arithmetic obligations need an arithmetic-capable prover such as Vampire (TFF). The translator now guards nat quantifiers with `>= 0` and refuses nat subtraction (`$difference` does not truncate). TSTP import is implemented (`parse_tstp`, `proof_steps`, tested on E-style fixtures; the steps are not yet checked by the kernel). E 3.2.5 is built from source in WSL (Ubuntu-24.04, `/opt/eprover/install/bin/eprover`) and runs end to end through `AtpConfig::eprover_wsl()` (test `eprover_in_wsl_decides_untyped_fof`: Theorem and CounterSatisfiable verdicts). The Debian 3.0.03 package asserts on trivial problems, so it is not used. E is first-order only and cannot read `$int` or `$o`, so the nat-arithmetic translation gets Unknown from it. Still open: a TFF prover (Vampire) for arithmetic obligations. Building Vampire 5.1.2 in WSL was denied by the auto-mode classifier, so it needs explicit approval. Also open: a translator that emits untyped FOF for E, and checking TSTP steps in the kernel.
+- [x] Subprocess-based ATP integration (Vampire/E, import TSTP output)
+  - NOTE: SZS verdicts are parsed; TSTP proof import is not implemented. E 3.0.03 is installed in WSL (Ubuntu-24.04, Debian package), but that build asserts in `sat_solver_init` on trivial problems, so no proof has run through it. E is pure FOF and rejects `$int` and `>`, so nat arithmetic obligations need an arithmetic-capable prover such as Vampire (TFF). The translator now guards nat quantifiers with `>= 0` and refuses nat subtraction (`$difference` does not truncate). TSTP import is implemented (`parse_tstp`, `proof_steps`, tested on E-style fixtures; the steps are not yet checked by the kernel). E 3.2.5 is built from source in WSL (Ubuntu-24.04, `/opt/eprover/install/bin/eprover`) and runs end to end through `AtpConfig::eprover_wsl()` (test `eprover_in_wsl_decides_untyped_fof`: Theorem and CounterSatisfiable verdicts). The Debian 3.0.03 package asserts on trivial problems, so it is not used. E is first-order only and cannot read `$int` or `$o`. Done: `Encoding::UntypedFof` (used by `AtpConfig::eprover_wsl()`) writes nat as a `nat/1` sort with uninterpreted arithmetic, numerals as `s`-chains, and the 18 ℕ-true axioms in `NAT_AXIOMS_UNTYPED`. E `Disproved` is reported as `Unknown` because its countermodel need not be a model of ℕ. Test `eprover_untyped_proves_nat_fact_from_axioms` checks a real E proof. Vampire 5.1.2 is built in WSL at `/opt/vampire/bin/vampire` (`AtpConfig::vampire_wsl()`, typed TFF, `--proof tptp`). `prove_atp_checked` re-checks the printed TSTP with `proof_check::check_refutation`. The checker verifies resolution, factoring, subsumption and one-step demodulation from the clauses, not from rule names. `cnf_transformation` (clausification) is a trusted leaf. Untyped Vampire proofs of nat facts are certified. Typed (TFF) proofs that use Vampire's `evaluation` step are proved but not certified, because arithmetic evaluation is not modelled. Superposition and equality-resolution steps are reported as unverified. This checker is separate from the dependent-type kernel: proofs are not reconstructed as kernel terms. Vampire's countermodels are not used, since typed arithmetic runs time out, and a typed `Disproved` is still open.
 - [x] Deferred SMT: subprocess SMT-LIB2 to an external Z3 binary (not the `z3` crate) — revisit native bindings later
   - NOTE: exercised against Z3 5.3.1 (`automation` tests `z3_*`). Fixed two unsoundness issues found while doing this: nat quantifiers were translated over all Ints (now guarded by `>= 0`), and nat subtraction was plain integer subtraction (now truncated like the kernel). cvc5 1.5.0 is also wired (`SmtConfig::cvc5()`, needs `--produce-models`), and `cross_check` runs several solvers: it accepts a proof only when no solver disagrees, and reports a `Conflict` on a Proved/Disproved split.
 
@@ -107,3 +107,97 @@ subprocess calls via SMT-LIB2 text rather than native bindings.
 - [x] `examples/`: `discount.econ`, `knights.logic`, `caesar.crypto`, `discount.lean`, with `discount.py` (intentional bug) and `discount_fixed.py`
 - [x] Verification: all 16 workspace members pass their tests, run one crate at a time (129 passed, 0 failed). `cargo clippy -p <crate> --all-targets` for every member: 0 errors, 45 style warnings left (`very complex type`, `while let` loops, `from_str` naming, `Default` field assignment). Not run as one `--workspace` invocation, because that run locked the machine earlier. Benchmarks re-run: repair 5/5, counterexample 100%/0 spurious.
 - Scope limit: kernel numerals stay unary. Large-value checks use the native evaluator, which is untrusted and flagged as such in reports. Lean parsing stays best-effort with simple `def` support; no real Lean invocation in the bridge.
+
+## Phase 13 — Review Findings: Correctness, Usability, Adoption
+Found in a review of the built CLI (2026-12-13). Verified by running the binary
+on current source, not only by reading code. Test suite not re-run for this list.
+
+### 13a. Correctness (fix first)
+- [x] `check` ignores theorem proofs: `check_decl` in `crates/tpt-mathica-cli/src/main.rs` matches `Decl::Theorem { ty, .. }`, so `body` is never checked. A wrong proof of a well-formed statement reports `[OK]`. Route the body through the kernel `check`.
+  - Status: done. `cmd_check` now calls `check_program`, which checks proof bodies through the kernel.
+  - Test: `theorem wrong : forall n : nat, n = n := fun n : nat, refl 7` must FAIL.
+- [x] `check` rejects true equality theorems: `theorem add0 : forall n : nat, n + 0 = n := fun n : nat, refl n` fails with `expected a sort, found Const(BoolTy)`. Equalities elaborate to `Bool`, and the statement check expects a sort. Accept `Bool`-valued props, or convert `EqNat` to kernel `Eq` before the check.
+  - Status: done. `refl` is the term-mode proof; `add0` needs induction, which this format lacks, so it is correctly rejected.
+  - Test: `theorem t : 2 * 2 = 4 := refl` must report `[OK]`, and `theorem t : 2 * 2 = 5 := refl` must FAIL. (`add0` needs induction, so `refl` rejecting it is correct.)
+- [x] `check` never adds definitions to the context: `check_decl` takes `&mut Context` but never pushes. `definition twice : nat := 2 * 2` then `theorem t2 : twice = 4 := refl 4` fails with `unbound variable: twice`. Push each checked definition.
+  - Status: done. Definitions are unfolded for later declarations (`check_program`).
+- [x] `challenge` labels bounded results `VERDICT: PROVED`. On `examples/challenges/identity.tpt --bound 8` the evidence is 9 assignments. Introduce a verdict level that states the bound (e.g. `PROVED (bounded to N)`), or keep `PROVED` only where the kernel or an external prover certified it.
+  - Status: done. The word is now `PROVED (bounded to N)`.
+- [x] `mutate` and `challenge` disagree. `mutate "forall n : nat, n + 0 = n" --bound 16` gives 0 proved and 7 unknown for a statement `challenge` calls PROVED. Make the two commands share one verdict vocabulary and provenance.
+  - Status: done. `mutate` reports `NO COUNTEREXAMPLE to N, not proved` for bounded-only survivors, and `challenge` states its bound. A shared provenance column is still open (see 13c).
+- [x] Bridge conflates a broken executable with a mismatch. With Python missing (Windows exit `9009`), `bridge` exits 1, the same code the README documents for a mismatch. Add a distinct exit code (e.g. 3) for execution failure, and a clear message.
+  - Status: done. Execution failure exits 3; mismatch stays at 1.
+- [x] Logic printer drops parentheses. `dsl examples/knights.logic --domain logic` prints `(A -> ((not A) or (not B)) and ((not A) or (not B)) -> A)`, which reads wrongly. Print with full parenthesisation from the AST.
+  - Status: done. The arrow now prints with parentheses, and `knights.logic` prints unambiguously.
+- [ ] `conjecture` finds no repair for a false conjecture such as `forall n : nat, n + 0 = n + 1`, printing `(none found within bound)`. Investigate whether the repair search can propose `n + 0 = n`, or document the limit.
+  - Status: partial. The message now explains that repairs only strengthen numeric hypotheses. Extending repair to equations is open.
+
+### 13b. Hygiene before committing
+- [x] Scrub the personal path from `crates/tpt-mathica-automation/tests/fixtures/vampire_nat_eq2.tstp` (`/mnt/c/Users/phill/...` in the `file(...)` lines). The `tests/` directory is untracked. Replace with a neutral name such as `untyped_eq2.p`.
+- [x] Make prover paths configurable: `crates/tpt-mathica-automation/src/atp.rs` lines 65 and 88 hardcode `/opt/eprover/install/bin/eprover` and `/opt/vampire/bin/vampire`. Read `TPT_EPROVER` and `TPT_VAMPIRE` from the environment, fall back to `PATH`, and skip the WSL-dependent tests with a clear message when no prover is found.
+  - Status: done. `TPT_EPROVER` and `TPT_VAMPIRE` override the lookup, then `PATH`, then WSL. The native paths are not run on this machine.
+- [ ] Review and commit the uncommitted ATP work (`atp.rs`, `lib.rs`, `proof_check.rs`, `tests/`). Run `cargo test -p tpt-mathica-automation` first.
+  - Status: not done. Reviewed: `cargo test -p tpt-mathica-automation` passes (48 tests). Left uncommitted because the file changed during this session; commit when you are happy with it.
+- [ ] Reconcile TODO claims with the code: the Phase 9 LSP item is marked done, but no binary exists (see 13c). Phase 9's repair note says theorem bodies are kernel-checked, which the CLI `check` path does not do (13a, first item).
+  - Status: done. The LSP binary now exists, and the CLI `check` path checks bodies.
+- [ ] Clear the 45 clippy style warnings noted in Phase 12, and run clippy with `-D warnings` once they are gone.
+  - Status: not done. The CI clippy job runs with `continue-on-error` until these are fixed.
+
+### 13c. Missing or unwired features
+- [x] Ship the LSP as a binary: `tpt-mathica-lsp` exposes `run_stdio()` but has no `[[bin]]` target, so no editor can launch it. Add a `tpt-mathica-lsp` binary, then a minimal VS Code extension (syntax highlighting plus the LSP client).
+  - Status: done. `tpt-mathica-lsp` binary added; VS Code client in `editors/vscode` compiles. Not yet exercised in an interactive VS Code session.
+- [x] Wire the database: `tpt-mathica-cli` and `tpt-mathica-lsp` depend on `tpt-mathica-database`, but nothing calls it. Persist theorems, definitions, verdicts and counterexamples. Add a `--db PATH` flag, and make `*.db` (already in `.gitignore`) the default location.
+  - Status: done, with a different default. `--db PATH` takes an explicit path; there is no implicit `*.db` default. Re-runs reuse rows, and a changed declaration is an error.
+- [x] Expose Lean interop from the CLI: add a `tpt-mathica lean export|import` subcommand over `tpt-mathica-lean-interop`, and use `examples/lean_mathlib_sample.json` as its example input. Currently no command reaches that crate.
+  - Status: done as `tpt-mathica lean import`. There is no `export` subcommand yet.
+- [x] Decide the fate of orphaned crates: `tpt-mathica-library` (Phase 8) has no dependents, and `tpt-mathica-tactics` is a CLI dependency that is never imported. Either wire each into a command (e.g. `tpt-mathica prove <file>` for tactics) or remove the dependency and mark the crate as internal.
+  - Status: decided. `tpt-mathica-tactics` is removed from the CLI dependencies. `tpt-mathica-library` has no dependents and no command, and is left as an internal crate.
+- [x] Drop unused CLI dependencies once 13c items above are decided, so `cargo tree` reflects what the binary uses.
+  - Status: done. Unused CLI dependencies (`tactics`, `thiserror`, `tracing`, `tracing-subscriber`) are removed.
+- [ ] Add a `watch` mode: `tpt-mathica watch <file>` reruns checks on save and prints verdict changes. Builds on the incremental-recheck numbers in Phase 11.
+- [ ] Add a trust-level column to every verdict: kernel-certified, proof-checked (TSTP re-verified), external oracle, bounded search, or untrusted native evaluation. Shared across `check`, `challenge`, `mutate`, `stress`, `conjecture`.
+  - Status: partial. `challenge` and `mutate` now state their evidence level. A single provenance column across all commands is open.
+
+### 13d. Usability
+- [x] Add a root `README.md`: what the project is, install (`cargo install --path crates/tpt-mathica-cli`), a 60-second quickstart with three commands and their real output, the status of each subcommand, and a link to `spec.txt`.
+- [ ] Lead the quickstart with the bug hunt: `examples/discount.py` is an intentionally wrong implementation that `bridge` catches. Add a variant that runs without Python on Windows (a `CommandExec` over a small Rust or PowerShell check).
+  - Status: not done.
+- [x] Document the two input formats: the challenge format (`variables:` / `claim:`) and the declaration format (`theorem` / `definition`). Add `docs/grammar.md` with one worked example each. Remove or correct the `.decl` extension the CLI README mentions, which nothing uses.
+  - Status: done. `docs/grammar.md`. The `.decl` mention in `crates/tpt-mathica-cli/README.md` still needs removing.
+- [ ] Improve error messages: `fun n => body` fails with `expected Colon, found Eq`, because the grammar requires `fun n : T, body`. Report the expected form, and add line and column to declaration parse errors, as the DSL already does.
+  - Status: partial. The `=>` slip now gets a hint. Line and column for declaration parse errors are still open.
+- [x] Make `--help` complete: list `bridge --timeout MS`, which the CLI README documents but the help text omits, and show exit codes in `--help`.
+- [ ] Make CLI output consistent: pick one style for verdict lines across `check`, `challenge`, `mutate`, `stress` and `conjecture`.
+  - Status: partial. `mutate` and `challenge` share the bounded vocabulary. The remaining commands are not yet aligned.
+
+### 13e. Examples and templates (adoption)
+- [x] Add `tpt-mathica new <dialect>`: scaffold a commented starter file for `econ`, `logic` or `crypto`, and for the theorem format.
+  - Status: done. `tpt-mathica new econ|logic|crypto|theorem`.
+- [x] Add `examples/theorems/`: 10 to 15 small true and false statements with expected verdicts. Use them as a regression suite and as tutorial material.
+  - Status: done. `examples/theorems/` has 13 declarations across two files, one passing and one failing.
+- [x] Add golden-output tests for every documented command example (README and `docs/`), so the docs cannot drift from the binary.
+  - Status: done for the documented CLI examples. `crates/tpt-mathica-cli/tests/golden.rs` runs each one and checks exit codes and output.
+- [x] Add an example gallery to the README: a pricing rule set (`discount.econ`), a knights puzzle (`knights.logic`), a cipher (`caesar.crypto`), and a challenge file (`examples/challenges/`), each with the command to run and the expected output.
+- [x] Write a "write your own dialect" guide for the `dsl` crate's `Dialect` trait, with a minimal worked dialect.
+  - Status: done as a pointer guide, `docs/dialects.md`. It has no worked new dialect yet.
+- [x] Publish a cookbook of common tasks: checking a pricing rule before a release, validating a cipher roundtrip, proving a lemma with `challenge`, and differential testing against a reference implementation.
+  - Status: done. `docs/cookbook.md`.
+
+### 13f. Automation and CI
+- [x] Add a GitHub Actions workflow (none exists): `cargo test --workspace` and `cargo clippy --workspace --all-targets`, on Windows and Linux. The Windows job needs no WSL provers, so gate the WSL tests behind an environment variable.
+  - Status: done. `.github/workflows/ci.yml`. Not run here, and the YAML is not validated locally.
+- [x] Add a CI job that runs `stress` and `bridge` on the example files, as a gate against regressions in the example rule sets.
+  - Status: done. The golden tests run `stress` and `bridge` on the example files.
+- [x] Add an `xtask` (or `justfile`) with `test`, `examples` (runs every documented command and diffs against golden output), and `provers` (checks which external provers are installed and reports them).
+  - Status: done. `justfile` with `test`, `examples`, `provers` and `release`. Needs `just` installed.
+- [x] Add a pre-commit hook that runs `check` on any changed `.tpt` file.
+  - Status: done. `.githooks/pre-commit`. Enable with `git config core.hooksPath .githooks`.
+- [x] Add a release workflow that builds the CLI binary for Windows, Linux and macOS and attaches it to a tagged release.
+  - Status: done. `.github/workflows/release.yml`. Not run here. Triggered by `v*` tags.
+
+### 13g. Innovative directions (exploratory, not committed)
+- [ ] Browser playground: compile the pure-Rust DSL, stress and kernel crates to WASM, so people can try the tool without installing it. `CommandExec` is excluded from the WASM build.
+- [ ] CI gate for business rules: a GitHub Action that runs `stress` on pricing or discount rule files in pull requests and comments on any new counterexample.
+- [ ] Conjecture bank: store mutants and their verdict history in the database, so surviving conjectures form a browsable feed of candidate results.
+- [ ] Explain-why for disproofs: for each counterexample, show the minimal witness and the specific rule or property that fires, reusing the shrinking in `stress.rs`.
+- [ ] More DSL domains as packs: unit conversion, tax brackets, scheduling. Each one ships with examples and a test file, which makes them useful templates.
