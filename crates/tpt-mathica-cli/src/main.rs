@@ -151,11 +151,25 @@ fn cmd_conjecture(args: &[String]) {
             println!("Suggested repaired conjecture:");
             let repairs = tpt_mathica_counterexample::suggest_repairs(&exp, DEFAULT_BOUND);
             if repairs.is_empty() {
-                println!("  (none found within bound)");
-                println!(
-                    "  note: repairs only strengthen a numeric hypothesis such as `x > k`. Either this conjecture has none, or no variant passed the bound."
-                );
-                println!("  Try `tpt-mathica mutate` for rewritten variants.");
+                // No hypothesis to strengthen, so offer rewritten variants instead: the
+                // ones that were proved, or that survived the bounded search.
+                let report = run_conjecture(&exp, DEFAULT_BOUND);
+                let survivors: Vec<_> = report
+                    .candidates
+                    .iter()
+                    .filter(|c| matches!(c.verdict, Verdict::Proved | Verdict::NoCounterexample { .. }))
+                    .take(5)
+                    .collect();
+                if survivors.is_empty() {
+                    println!("  (none found within bound)");
+                    println!("  note: no rewritten variant survived the bound either. Try a weaker or different claim.");
+                } else {
+                    println!("  rewritten variants with no counterexample within the bound (first {}):", survivors.len());
+                    for c in survivors {
+                        println!("  {}  ({})", c.expr, c.rule.name());
+                    }
+                    println!("  note: the bounded ones are not proofs. Only [PROVED] variants are certified.");
+                }
             } else {
                 for r in &repairs {
                     println!("  {r}");
