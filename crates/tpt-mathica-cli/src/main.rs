@@ -7,6 +7,7 @@ use tpt_mathica_challenge::{parse_challenge, run as run_challenge};
 use tpt_mathica_conjecture::{run as run_conjecture, Verdict};
 use tpt_mathica_database::{Db, ObjectKind};
 use tpt_mathica_elaborator::{check_program, elaborate};
+use tpt_mathica_kernel::Provenance;
 use tpt_mathica_parser::ast::{Decl, Exp};
 use tpt_mathica_parser::{parse_decls, parse_expr};
 
@@ -139,7 +140,7 @@ fn cmd_conjecture(args: &[String]) {
                 .join(", ");
             println!();
             println!("Found counterexample: {assignment}");
-            println!("  (found by native evaluation: untrusted until the kernel confirms it)");
+            println!("  ({})", Provenance::NativeEvaluation);
             if let Some(eval) = tpt_mathica_counterexample::explain(&term, &vals) {
                 println!();
                 println!("Evaluation:");
@@ -287,7 +288,7 @@ fn cmd_check(args: &[String]) {
     let mut ok = true;
     for (name, result) in &results {
         match result {
-            Ok(()) => println!("  [OK]   {name}  (kernel-checked)"),
+            Ok(()) => println!("  [OK]   {name}  ({})", Provenance::KernelChecked),
             Err(err) => {
                 ok = false;
                 eprintln!("  [FAIL] {name}: {err}");
@@ -409,7 +410,7 @@ fn cmd_mutate(args: &[String]) {
     println!();
     println!("Certified proofs ({proved}):");
     for c in report.proved() {
-        println!("  [PROVED] ({}) {}  (certified by the structural prover)", c.rule.name(), c.expr);
+        println!("  [PROVED] ({}) {}  ({})", c.rule.name(), c.expr, Provenance::StructuralProof);
     }
     println!();
     println!(

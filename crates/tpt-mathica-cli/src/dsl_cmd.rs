@@ -1,6 +1,8 @@
 //! `dsl`, `stress`, and `bridge` subcommands.
 
 use std::collections::HashMap;
+
+use tpt_mathica_kernel::Provenance;
 use std::process::exit;
 use std::time::Duration;
 
@@ -182,10 +184,10 @@ pub fn cmd_stress(args: &[String]) {
     for p in &spec.properties {
         let r = stress_claim(&p.name, &spec.vars, &spec.rules, &p.claim, &opts);
         match &r.verdict {
-            Verdict::Holds => println!("  {}: holds ({} inputs, bounded search: not a proof)", r.name, r.cases_run),
+            Verdict::Holds => println!("  {}: holds ({})", r.name, Provenance::SampledInputs { count: r.cases_run as u64 }),
             Verdict::Fails { witness, minimal } => {
                 failed = true;
-                println!("  {}: FAILS at {} (native evaluation, untrusted)", r.name, render(minimal));
+                println!("  {}: FAILS at {} ({})", r.name, render(minimal), Provenance::NativeEvaluation);
                 println!("      first found: {}", render(witness));
             }
             Verdict::Inconclusive(m) => println!("  {}: inconclusive: {m}", r.name),

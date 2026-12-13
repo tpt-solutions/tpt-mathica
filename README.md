@@ -65,7 +65,7 @@ Searching for counterexample...
   method = bounded exhaustive enumeration (bound = 100)
 
 Found counterexample: 0
-  (found by native evaluation: untrusted until the kernel confirms it)
+  (native evaluation, untrusted until the kernel confirms it)
 
 Evaluation:
   (0 = 1) is false
@@ -79,8 +79,8 @@ $ tpt-mathica stress examples/discount.econ --domain econ
 rules:
   conflict: rules `bulk` and `vip` disagree on `discount` at qty = 15, price = 274877906944
 properties:
-  discount_bounded: holds (300 inputs, bounded search: not a proof)
-  no_overcharge: FAILS at qty = 0, price = 501 (native evaluation, untrusted)
+  discount_bounded: holds (checked on 300 inputs, not a proof)
+  no_overcharge: FAILS at qty = 0, price = 501 (native evaluation, untrusted until the kernel confirms it)
       first found: qty = 0, price = 70368744177664
       edge case: overflows 64-bit arithmetic at qty = 4398046511103, price = 4194305
 ```
