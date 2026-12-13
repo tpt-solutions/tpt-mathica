@@ -138,7 +138,8 @@ on current source, not only by reading code. Test suite not re-run for this list
   - Status: done. `TPT_EPROVER` and `TPT_VAMPIRE` override the lookup, then `PATH`, then WSL. The native paths are not run on this machine.
 - [x] Review and commit the uncommitted ATP work (`atp.rs`, `lib.rs`, `proof_check.rs`, `tests/`). Run `cargo test -p tpt-mathica-automation` first.
   - Status: done. Committed in stages (see git log). Automation tests pass (48).
-- [ ] Reconcile TODO claims with the code: the Phase 9 LSP item is marked done, but no binary exists (see 13c). Phase 9's repair note says theorem bodies are kernel-checked, which the CLI `check` path does not do (13a, first item).
+- [x] Reconcile TODO claims with the code: the Phase 9 LSP item is marked done, but no binary exists (see 13c). Phase 9's repair note says theorem bodies are kernel-checked, which the CLI `check` path does not do (13a, first item).
+  - Status: done. The LSP binary exists (Phase 13c), and the CLI `check` path now checks proof bodies through `check_program`, as the Phase 9 note says.
   - Status: done. The LSP binary now exists, and the CLI `check` path checks bodies.
 - [x] Clear the clippy style warnings noted in Phase 12
   - Status: done. The workspace has no clippy warnings, and the CI clippy job now fails on any warning (`-D warnings`). The count of 45 in earlier notes was stale.
