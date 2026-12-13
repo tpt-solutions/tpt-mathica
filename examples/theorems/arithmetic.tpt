@@ -1,0 +1,11 @@
+// Closed arithmetic, checked by computation: `refl` works when both sides
+// reduce to the same value. All of these must pass.
+definition two : nat := 2
+definition four : nat := two * two
+
+theorem two_is_two : two = 2 := refl
+theorem four_is_four : four = 4 := refl
+theorem addition : 2 + 3 = 5 := refl
+theorem division : 7 / 2 = 3 := refl
+theorem remainder : 7 % 2 = 1 := refl
+theorem every_nat_equals_itself : forall n : nat, n = n := fun n : nat, refl

@@ -1,0 +1,6 @@
+// Each declaration here is wrong, so `check` must report [FAIL] for all of them.
+theorem wrong_sum : 2 + 3 = 6 := refl
+theorem wrong_division : 7 / 2 = 4 := refl
+theorem not_by_refl : forall n : nat, n = n + 1 := fun n : nat, refl
+definition five : nat := 5
+theorem stale_definition : five = 4 := refl
