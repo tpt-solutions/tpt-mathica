@@ -28,6 +28,28 @@ pub struct AtpConfig {
     pub extra_args: Vec<String>,
 }
 
+impl AtpConfig {
+    /// E prover built from source inside the WSL Ubuntu-24.04 distribution,
+    /// reading TPTP from stdin. E is first-order only: it cannot read `$int`
+    /// or `$o` sorts, so the nat-arithmetic translation needs a prover such
+    /// as Vampire in TFF mode.
+    pub fn eprover_wsl() -> Self {
+        AtpConfig {
+            binary: "wsl".to_string(),
+            timeout_secs: 30,
+            extra_args: vec![
+                "-d".to_string(),
+                "Ubuntu-24.04".to_string(),
+                "--".to_string(),
+                "/opt/eprover/install/bin/eprover".to_string(),
+                "--tptp3-format".to_string(),
+                "-s".to_string(),
+                "--cpu-limit=20".to_string(),
+            ],
+        }
+    }
+}
+
 impl Default for AtpConfig {
     fn default() -> Self {
         AtpConfig {
@@ -549,6 +571,19 @@ cnf(c_0_3, plain, (~p(c)), inference(rw, [status(thm)], [g])).
     fn nat_subtraction_is_not_translated() {
         // `$difference` would not truncate at zero, so it must be refused.
         assert!(tptp_of("forall n : nat, forall m : nat, n - m >= 0").is_none());
+    }
+
+    #[test]
+    fn eprover_in_wsl_decides_untyped_fof() {
+        // Skip when WSL or the E build is not present on this machine.
+        let cfg = AtpConfig::eprover_wsl();
+        let valid = "fof(a, axiom, ![X]: p(X)).\nfof(g, conjecture, p(c)).\n";
+        let invalid = "fof(a, axiom, p(c)).\nfof(g, conjecture, q(c)).\n";
+        match run_prover(valid, &cfg) {
+            AtpOutcome::Unavailable => return,
+            v => assert_eq!(v, AtpOutcome::Proved),
+        }
+        assert_eq!(run_prover(invalid, &cfg), AtpOutcome::Disproved);
     }
 
     #[test]
