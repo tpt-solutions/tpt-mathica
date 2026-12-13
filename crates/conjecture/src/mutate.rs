@@ -71,6 +71,8 @@ fn op_swaps(op: BinOp) -> Vec<(BinOp, bool)> {
         BinOp::Add => vec![(BinOp::Mul, false), (BinOp::Sub, false)],
         BinOp::Sub => vec![(BinOp::Add, false), (BinOp::Mul, false), (BinOp::Sub, true)],
         BinOp::Mul => vec![(BinOp::Add, false), (BinOp::Sub, false)],
+        BinOp::Div => vec![(BinOp::Mul, false), (BinOp::Sub, false)],
+        BinOp::Mod => vec![(BinOp::Div, false), (BinOp::Sub, false)],
         BinOp::Gt => vec![(BinOp::Ge, false), (BinOp::Lt, true), (BinOp::Le, true), (BinOp::Eq, false)],
         BinOp::Ge => vec![(BinOp::Gt, false), (BinOp::Le, true), (BinOp::Eq, false)],
         BinOp::Lt => vec![(BinOp::Le, false), (BinOp::Gt, true), (BinOp::Ge, true), (BinOp::Eq, false)],
