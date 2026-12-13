@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Run `tpt-mathica check` on staged .tpt files. Enable with:
+#   git config core.hooksPath .githooks
+# If the CLI is not built, the hook says so and lets the commit through.
+set -u
+
+files=$(git diff --cached --name-only --diff-filter=ACM -- '*.tpt')
+[ -z "$files" ] && exit 0
+
+bin=""
+for candidate in target/debug/tpt-mathica target/debug/tpt-mathica.exe; do
+  [ -x "$candidate" ] && bin="$candidate" && break
+done
+if [ -z "$bin" ]; then
+  echo "pre-commit: tpt-mathica is not built (run: cargo build -p tpt-mathica-cli). Skipping .tpt checks."
+  exit 0
+fi
+
+status=0
+for f in $files; do
+  if ! "$bin" check "$f" >/dev/null 2>&1; then
+    echo "pre-commit: $f has failing declarations. Run: $bin check $f"
+    status=1
+  fi
+done
+exit $status
