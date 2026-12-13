@@ -1,0 +1,59 @@
+% Running in auto input_syntax mode. Trying TPTP
+% Refutation found. Thanks to Tanya!
+% SZS status Theorem for untyped_eq2
+% SZS output start Proof for untyped_eq2
+fof(f1,axiom,(
+  nat(zero)),
+  file('untyped_eq2.p','nat_ax_0')).
+fof(f4,axiom,(
+  ! [X0, X1] : ((nat(X0) & nat(X1)) => (add(X0,s(X1)) = s(add(X0,X1))))),
+  file('untyped_eq2.p','nat_ax_3')).
+fof(f5,conjecture,(
+  ! [X0] : (nat(X0) => (add(X0,s(zero)) = s(add(X0,zero))))),
+  file('untyped_eq2.p','tpt_goal')).
+fof(f6,negated_conjecture,(
+  ~ ! [X0] : (nat(X0) => (add(X0,s(zero)) = s(add(X0,zero))))),
+  inference(conjecture_negation,[status(cth)],[f5])).
+fof(f9,plain,(
+  ! [X0, X1] : ((add(X0,s(X1)) = s(add(X0,X1))) | (~nat(X0) | ~nat(X1)))),
+  inference(ennf_transformation,[],[f4])).
+fof(f10,plain,(
+  ! [X0, X1] : ((add(X0,s(X1)) = s(add(X0,X1))) | ~nat(X0) | ~nat(X1))),
+  inference(flattening,[],[f9])).
+fof(f11,plain,(
+  ? [X0] : ((add(X0,s(zero)) != s(add(X0,zero))) & nat(X0))),
+  inference(ennf_transformation,[],[f6])).
+fof(f12,plain,(
+  (add(sK0,s(zero)) != s(add(sK0,zero))) & nat(sK0)),
+  inference(skolemize,[status(esa),new_symbols(skolem,[sK0]),skolemize(X0,sK0)],[f11])).
+fof(f13,plain,(
+  nat(zero)),
+  inference(cnf_transformation,[],[f1])).
+fof(f16,plain,(
+  (! [X0,X1] : (~nat(X1) | ~nat(X0) | add(X0,s(X1)) = s(add(X0,X1))))),
+  inference(cnf_transformation,[],[f10])).
+fof(f17,plain,(
+  nat(sK0)),
+  inference(cnf_transformation,[],[f12])).
+fof(f18,plain,(
+  add(sK0,s(zero)) != s(add(sK0,zero))),
+  inference(cnf_transformation,[],[f12])).
+fof(f23,plain,(
+  (! [X0] : (~nat(X0) | add(X0,s(zero)) = s(add(X0,zero))))),
+  inference(resolution,[],[f16,f13])).
+fof(f31,plain,(
+  add(sK0,s(zero)) = s(add(sK0,zero))),
+  inference(resolution,[],[f23,f17])).
+fof(f35,plain,(
+  $false),
+  inference(forward_subsumption_resolution,[],[f31,f18])).
+% SZS output end Proof for untyped_eq2
+% ------------------------------
+% Version: Vampire 5.1.2 (Release build, commit ace333a on 2026-11-23 18:19:57 +0000)
+% CaDiCaL version: 2.1.3
+% Termination reason: Refutation
+% Time elapsed: 0.006 s
+% Peak memory usage: 9 MB
+% Instructions burned: 1 (million)
+% ------------------------------
+% ------------------------------

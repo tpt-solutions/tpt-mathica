@@ -3,6 +3,7 @@
 //! integrations (equality saturation via `egg`, subprocess ATP, deferred SMT).
 
 pub mod atp;
+pub mod proof_check;
 pub mod simplify;
 pub mod smt;
 
@@ -11,7 +12,7 @@ use tpt_mathica_kernel::term::RcTerm;
 use tpt_mathica_kernel::term::Term::*;
 use tpt_mathica_kernel::term::Prim;
 
-pub use atp::{prove_atp, AtpConfig, AtpOutcome};
+pub use atp::{prove_atp, prove_atp_checked, AtpConfig, AtpOutcome, CheckedAtp, Encoding};
 pub use simplify::simplify;
 pub use smt::{prove_smt, SmtConfig, SmtOutcome};
 
@@ -193,6 +194,7 @@ mod tests {
                 binary: "missing".into(),
                 timeout_secs: 1,
                 extra_args: vec![],
+                encoding: Encoding::Typed,
             },
             &SmtConfig {
                 binary: "missing".into(),

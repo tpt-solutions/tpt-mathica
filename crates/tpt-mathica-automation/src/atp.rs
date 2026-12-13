@@ -10,14 +10,93 @@
 //! any proof that is ultimately accepted. Matching the existing `lean_interop`
 //! oracle, external verdicts are always treated as unverified until re-checked.
 
-use std::io::Write;
+use std::io::{Read, Write};
 use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::proof_check::{check_refutation, ProofCheck};
 use tpt_mathica_kernel::term::{Prim, RcTerm, Term};
 
+/// How a conjecture is written for the prover.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Encoding {
+    /// Typed TFF: nats are `$int` with a `>= 0` guard, and arithmetic is
+    /// interpreted (`$sum`, `$greater`, ...). Needs a TFF-capable prover such
+    /// as Vampire. A `Disproved` verdict is a real counterexample over `$int`
+    /// restricted to non-negative values.
+    #[default]
+    Typed,
+    /// Untyped FOF for first-order provers such as E. Nat is an uninterpreted
+    /// sort guarded by `nat/1`, arithmetic is uninterpreted, numerals are
+    /// `s`-chains over `zero`, and the nat axioms in [`NAT_AXIOMS_UNTYPED`] are
+    /// added as hypotheses. Each axiom is true in ℕ, so a `Proved` verdict is a
+    /// proof about ℕ. A `Disproved` verdict is *not* a counterexample in ℕ, so
+    /// it is reported as `Unknown`.
+    UntypedFof,
+}
+
 /// Configuration for the ATP subprocess.
+/// Locate a prover binary: the environment variable `var` if set, otherwise the
+/// first of `names` found on `PATH`.
+fn find_native(var: &str, names: &[&str]) -> Option<String> {
+    if let Some(p) = std::env::var_os(var).filter(|p| !p.is_empty()) {
+        return Some(p.to_string_lossy().into_owned());
+    }
+    let path = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path) {
+        for name in names {
+            let candidate = dir.join(name);
+            if candidate.is_file() {
+                return Some(candidate.to_string_lossy().into_owned());
+            }
+        }
+    }
+    None
+}
+
+impl AtpConfig {
+    /// E from `TPT_EPROVER` or `PATH` when present, otherwise the WSL build.
+    /// The native path is not run on this machine's test setup, so only the WSL
+    /// route is covered by tests.
+    pub fn eprover_default() -> Self {
+        match find_native("TPT_EPROVER", &["eprover", "eprover.exe"]) {
+            Some(bin) => AtpConfig {
+                binary: bin,
+                timeout_secs: 30,
+                extra_args: vec![
+                    "--tptp3-format".to_string(),
+                    "-s".to_string(),
+                    "--cpu-limit=20".to_string(),
+                ],
+                encoding: Encoding::UntypedFof,
+            },
+            None => Self::eprover_wsl(),
+        }
+    }
+
+    /// Vampire from `TPT_VAMPIRE` or `PATH` when present, otherwise the WSL build.
+    /// Native runs read the problem from stdin (no file argument).
+    pub fn vampire_default() -> Self {
+        match find_native("TPT_VAMPIRE", &["vampire", "vampire.exe"]) {
+            Some(bin) => AtpConfig {
+                binary: bin,
+                timeout_secs: 30,
+                extra_args: vec![
+                    "--input_syntax".to_string(),
+                    "tptp".to_string(),
+                    "--proof".to_string(),
+                    "tptp".to_string(),
+                    "-t".to_string(),
+                    "20".to_string(),
+                ],
+                encoding: Encoding::Typed,
+            },
+            None => Self::vampire_wsl(),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct AtpConfig {
     /// Executable name or path (`vampire`, `eprover`, ...).
@@ -26,13 +105,15 @@ pub struct AtpConfig {
     pub timeout_secs: u64,
     /// Extra arguments passed verbatim to the prover.
     pub extra_args: Vec<String>,
+    /// Problem encoding the prover accepts.
+    pub encoding: Encoding,
 }
 
 impl AtpConfig {
     /// E prover built from source inside the WSL Ubuntu-24.04 distribution,
-    /// reading TPTP from stdin. E is first-order only: it cannot read `$int`
-    /// or `$o` sorts, so the nat-arithmetic translation needs a prover such
-    /// as Vampire in TFF mode.
+    /// reading TPTP from stdin. E is first-order only, so this uses the
+    /// untyped encoding. Its verdicts cover only the nat fragment that the
+    /// axioms reach, so arithmetic obligations beyond them stay `Unknown`.
     pub fn eprover_wsl() -> Self {
         AtpConfig {
             binary: "wsl".to_string(),
@@ -46,6 +127,34 @@ impl AtpConfig {
                 "-s".to_string(),
                 "--cpu-limit=20".to_string(),
             ],
+            encoding: Encoding::UntypedFof,
+        }
+    }
+}
+
+impl AtpConfig {
+    /// Vampire 5.1.2 built from source inside WSL Ubuntu-24.04 at
+    /// `/opt/vampire/bin/vampire`. It reads TPTP from stdin, prints a TSTP
+    /// proof for the checker, and uses the typed TFF encoding (its `$int`
+    /// support is the reason for Vampire over E on arithmetic).
+    pub fn vampire_wsl() -> Self {
+        AtpConfig {
+            binary: "wsl".to_string(),
+            timeout_secs: 30,
+            extra_args: vec![
+                "-d".to_string(),
+                "Ubuntu-24.04".to_string(),
+                "--".to_string(),
+                "/opt/vampire/bin/vampire".to_string(),
+                "--input_syntax".to_string(),
+                "tptp".to_string(),
+                "--proof".to_string(),
+                "tptp".to_string(),
+                "-t".to_string(),
+                "20".to_string(),
+                "/dev/stdin".to_string(),
+            ],
+            encoding: Encoding::Typed,
         }
     }
 }
@@ -56,9 +165,39 @@ impl Default for AtpConfig {
             binary: "vampire".to_string(),
             timeout_secs: 15,
             extra_args: Vec::new(),
+            encoding: Encoding::Typed,
         }
     }
 }
+
+/// Background facts about ℕ for the untyped encoding, with `nat/1` as the
+/// sort predicate and `zero`/`s`/`add`/`mul`/`lt`/`le`/`gt`/`ge` as the
+/// arithmetic symbols. Each is true in ℕ under the standard interpretation.
+/// Adding a false one would make `Proved` verdicts unsound, so keep this list
+/// to standard facts only.
+pub const NAT_AXIOMS_UNTYPED: &[&str] = &[
+    "nat(zero)",
+    "![X] : (nat(X) => nat(s(X)))",
+    "![X, Y] : ((nat(X) & nat(Y)) => nat(add(X, Y)))",
+    "![X, Y] : ((nat(X) & nat(Y)) => nat(mul(X, Y)))",
+    "![X] : (nat(X) => ~(s(X) = zero))",
+    "![X, Y] : ((nat(X) & nat(Y) & s(X) = s(Y)) => X = Y)",
+    "![X] : (nat(X) => add(X, zero) = X)",
+    "![X, Y] : ((nat(X) & nat(Y)) => add(X, s(Y)) = s(add(X, Y)))",
+    "![X] : (nat(X) => mul(X, zero) = zero)",
+    "![X, Y] : ((nat(X) & nat(Y)) => mul(X, s(Y)) = add(mul(X, Y), X))",
+    "![X] : (nat(X) => ~lt(X, X))",
+    "![X] : (nat(X) => lt(X, s(X)))",
+    "![X, Y, Z] : ((nat(X) & nat(Y) & nat(Z) & lt(X, Y) & lt(Y, Z)) => lt(X, Z))",
+    "![X, Y] : ((nat(X) & nat(Y)) => (lt(X, Y) | X = Y | lt(Y, X)))",
+    "![X, Y] : ((nat(X) & nat(Y)) => (ge(X, Y) <=> ~lt(X, Y)))",
+    "![X, Y] : ((nat(X) & nat(Y)) => (gt(X, Y) <=> lt(Y, X)))",
+    "![X, Y] : ((nat(X) & nat(Y)) => (le(X, Y) <=> ge(Y, X)))",
+    "![X] : (nat(X) => ge(X, zero))",
+];
+
+/// Largest numeral written as an `s`-chain in the untyped encoding.
+const MAX_UNTYPED_NUMERAL: u64 = 64;
 
 /// Verdict returned by the ATP oracle.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,6 +224,8 @@ struct Translator {
     /// `env[env.len() - 1 - i]` (de Bruijn index 0 = innermost).
     env: Vec<String>,
     counter: usize,
+    /// Emit the untyped FOF encoding instead of TFF.
+    untyped: bool,
 }
 
 impl Translator {
@@ -150,33 +291,50 @@ impl Translator {
     fn bin(&mut self, op: &str, l: &RcTerm, r: &RcTerm) -> Option<String> {
         let l = self.value(l)?;
         let r = self.value(r)?;
-        // `=` is the built-in infix relation; the rest are TPTP system
-        // predicates/functions applied in prefix form (`$greater(X0, 0)`).
+        // `=` is the built-in infix relation; the rest are prefix predicates.
+        // TFF uses the `$` system symbols; the untyped encoding uses plain
+        // uninterpreted names that the nat axioms constrain.
         if op == "=" {
-            Some(format!("({l} = {r})"))
-        } else {
-            Some(format!("{op}({l}, {r})"))
+            return Some(format!("({l} = {r})"));
         }
+        let op = if self.untyped {
+            match op {
+                "$greater" => "gt",
+                "$greatereq" => "ge",
+                "$less" => "lt",
+                "$lesseq" => "le",
+                other => other,
+            }
+        } else {
+            op
+        };
+        Some(format!("{op}({l}, {r})"))
     }
 
     fn pi(&mut self, dom: &RcTerm, body: &RcTerm) -> Option<String> {
         match dom.as_ref() {
-            Term::Nat | Term::Const(Prim::BoolTy) => {
+            // Quantifying over propositions needs a sort FOF does not have.
+            Term::Const(Prim::BoolTy) if self.untyped => None,
+            Term::Nat => {
                 let name = self.fresh();
-                let sort = if matches!(dom.as_ref(), Term::Nat) {
-                    "$int"
-                } else {
-                    "$o"
-                };
                 self.env.push(name.clone());
                 let b = self.formula(body)?;
                 self.env.pop();
-                // A nat is an integer restricted to be non-negative.
-                if matches!(dom.as_ref(), Term::Nat) {
-                    Some(format!("! [{name} : {sort}] : (({name} >= 0) => {b})"))
+                if self.untyped {
+                    Some(format!("! [{name}] : (nat({name}) => {b})"))
                 } else {
-                    Some(format!("! [{name} : {sort}] : {b}"))
+                    // A nat is an integer restricted to be non-negative. The
+                    // guard uses the TPTP system predicate, since `>=` is not
+                    // TPTP syntax.
+                    Some(format!("! [{name} : $int] : ($greatereq({name}, 0) => {b})"))
                 }
+            }
+            Term::Const(Prim::BoolTy) => {
+                let name = self.fresh();
+                self.env.push(name.clone());
+                let b = self.formula(body)?;
+                self.env.pop();
+                Some(format!("! [{name} : $o] : {b}"))
             }
             // Proposition domain: non-dependent implication `dom => body`.
             _ => {
@@ -193,7 +351,11 @@ impl Translator {
     /// Translate a value/term expression (arithmetic, numerals, variables).
     fn value(&mut self, t: &RcTerm) -> Option<String> {
         if let Some(n) = Term::as_nat(t) {
-            return Some(n.to_string());
+            return if self.untyped {
+                numeral_untyped(n)
+            } else {
+                Some(n.to_string())
+            };
         }
         match t.as_ref() {
             Term::Var(i) => self.var_name(*i).map(|s| s.to_string()),
@@ -202,12 +364,13 @@ impl Translator {
                     if let Term::Const(p) = f2.as_ref() {
                         let l = self.value(a2)?;
                         let r = self.value(a)?;
-                        let op = match p {
-                            Prim::Add => "$sum",
-                            Prim::Mul => "$product",
+                        let op = match (p, self.untyped) {
+                            (Prim::Add, false) => "$sum",
+                            (Prim::Mul, false) => "$product",
+                            (Prim::Add, true) => "add",
+                            (Prim::Mul, true) => "mul",
                             // `$difference` does not truncate at zero, so nat
                             // subtraction is outside this translation.
-                            Prim::Sub => return None,
                             _ => return None,
                         };
                         return Some(format!("{op}({l}, {r})"));
@@ -220,10 +383,30 @@ impl Translator {
     }
 }
 
-/// Translate a kernel conjecture into a TPTP FOF formula, or `None` if the
-/// term uses constructs outside the supported arithmetic/Boolean fragment.
+/// A numeral as an `s`-chain over `zero`, for the untyped encoding.
+fn numeral_untyped(n: u64) -> Option<String> {
+    if n > MAX_UNTYPED_NUMERAL {
+        return None;
+    }
+    let mut s = "zero".to_string();
+    for _ in 0..n {
+        s = format!("s({s})");
+    }
+    Some(s)
+}
+
+/// Translate a kernel conjecture into a TFF-style TPTP formula, or `None` if
+/// the term uses constructs outside the supported arithmetic/Boolean fragment.
 pub fn to_tptp(term: &RcTerm) -> Option<String> {
-    let mut tr = Translator::default();
+    to_tptp_with(term, Encoding::Typed)
+}
+
+/// Translate a kernel conjecture for the given encoding.
+pub fn to_tptp_with(term: &RcTerm, enc: Encoding) -> Option<String> {
+    let mut tr = Translator {
+        untyped: enc == Encoding::UntypedFof,
+        ..Translator::default()
+    };
     tr.formula(term)
 }
 
@@ -236,15 +419,65 @@ pub fn to_tptp(term: &RcTerm) -> Option<String> {
 /// Returns [`AtpOutcome::Unavailable`] when the binary cannot be launched, and
 /// [`AtpOutcome::Unknown`] for unsupported problem shapes or inconclusive runs.
 pub fn prove_atp(term: &RcTerm, cfg: &AtpConfig) -> AtpOutcome {
-    let formula = match to_tptp(term) {
-        Some(f) => f,
-        None => return AtpOutcome::Unknown,
-    };
-    let problem = format!("fof(tpt_goal, conjecture, ({formula})).\n");
-    run_prover(&problem, cfg)
+    prove_atp_checked(term, cfg).outcome
 }
 
-fn run_prover(problem: &str, cfg: &AtpConfig) -> AtpOutcome {
+/// An ATP verdict together with the re-check of the proof it printed.
+#[derive(Debug, Clone)]
+pub struct CheckedAtp {
+    pub outcome: AtpOutcome,
+    /// Result of re-checking the TSTP refutation. `None` when the prover
+    /// printed no proof, or the verdict was not `Proved`.
+    pub proof: Option<ProofCheck>,
+}
+
+impl CheckedAtp {
+    /// The prover claimed `Proved`, and the checker re-verified the refutation
+    /// from its clauses. This is the strongest claim the external path makes:
+    /// the clausification leaves are still trusted (see [`crate::proof_check`]).
+    pub fn is_certified(&self) -> bool {
+        self.outcome == AtpOutcome::Proved && self.proof.as_ref().is_some_and(|p| p.refuted)
+    }
+}
+
+/// Ask the configured ATP to prove `term`, and re-check any proof it prints.
+pub fn prove_atp_checked(term: &RcTerm, cfg: &AtpConfig) -> CheckedAtp {
+    let unknown = CheckedAtp { outcome: AtpOutcome::Unknown, proof: None };
+    let Some(formula) = to_tptp_with(term, cfg.encoding) else {
+        return unknown;
+    };
+    let mut problem = String::new();
+    if cfg.encoding == Encoding::UntypedFof {
+        for (i, ax) in NAT_AXIOMS_UNTYPED.iter().enumerate() {
+            problem.push_str(&format!("fof(nat_ax_{i}, axiom, {ax}).\n"));
+        }
+    }
+    // The typed encoding uses `$int`/`$o` sorts, which only TFF input accepts.
+    let lang = match cfg.encoding {
+        Encoding::Typed => "tff",
+        Encoding::UntypedFof => "fof",
+    };
+    problem.push_str(&format!("{lang}(tpt_goal, conjecture, ({formula})).\n"));
+
+    let (raw, text) = run_prover_full(&problem, cfg);
+    let outcome = match raw {
+        // In the untyped encoding a countermodel need not be a model of ℕ, so
+        // it does not refute the conjecture over nat.
+        AtpOutcome::Disproved if cfg.encoding == Encoding::UntypedFof => AtpOutcome::Unknown,
+        v => v,
+    };
+    let proof = if outcome == AtpOutcome::Proved {
+        let steps = proof_steps(&text);
+        (!steps.is_empty()).then(|| check_refutation(&steps))
+    } else {
+        None
+    };
+    CheckedAtp { outcome, proof }
+}
+
+/// Run the prover on `problem`. Returns the verdict and the raw output, which
+/// holds the proof for the checker.
+fn run_prover_full(problem: &str, cfg: &AtpConfig) -> (AtpOutcome, String) {
     let mut cmd = Command::new(&cfg.binary);
     cmd.args(&cfg.extra_args)
         .stdin(Stdio::piped())
@@ -253,14 +486,17 @@ fn run_prover(problem: &str, cfg: &AtpConfig) -> AtpOutcome {
 
     let mut child: Child = match cmd.spawn() {
         Ok(c) => c,
-        Err(_) => return AtpOutcome::Unavailable,
+        Err(_) => return (AtpOutcome::Unavailable, String::new()),
     };
 
+    // Drain both pipes while the prover runs. Otherwise a proof larger than
+    // the pipe buffer blocks the prover, which then looks like a timeout.
+    let out_reader = child.stdout.take().map(read_in_thread);
+    let err_reader = child.stderr.take().map(read_in_thread);
+
     if let Some(mut stdin) = child.stdin.take() {
-        if stdin.write_all(problem.as_bytes()).is_err() {
-            let _ = child.kill();
-            return AtpOutcome::Unknown;
-        }
+        // A prover that exits early closes stdin; its output decides the verdict.
+        let _ = stdin.write_all(problem.as_bytes());
     }
 
     let deadline = Instant::now() + Duration::from_secs(cfg.timeout_secs);
@@ -269,32 +505,50 @@ fn run_prover(problem: &str, cfg: &AtpConfig) -> AtpOutcome {
             Ok(Some(s)) => break s,
             Ok(None) => {
                 if Instant::now() >= deadline {
+                    // The readers are not joined here: a wrapper such as `wsl`
+                    // can leave the prover holding the pipes after the kill.
                     let _ = child.kill();
-                    return AtpOutcome::Unknown;
+                    return (AtpOutcome::Unknown, String::new());
                 }
                 thread::sleep(Duration::from_millis(50));
             }
             Err(_) => {
                 let _ = child.kill();
-                return AtpOutcome::Unknown;
+                return (AtpOutcome::Unknown, String::new());
             }
         }
     };
 
-    let output = match child.wait_with_output() {
-        Ok(o) => o,
-        Err(_) => return AtpOutcome::Unknown,
-    };
-    if !status.success() && output.stdout.is_empty() && output.stderr.is_empty() {
-        return AtpOutcome::Unavailable;
+    let stdout = join_reader(out_reader);
+    let stderr = join_reader(err_reader);
+    if !status.success() && stdout.is_empty() && stderr.is_empty() {
+        return (AtpOutcome::Unavailable, String::new());
     }
 
-    let combined = String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .chain(String::from_utf8_lossy(&output.stderr).lines())
-        .collect::<Vec<_>>()
-        .join("\n");
-    parse_szs(&combined)
+    let text = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&stdout),
+        String::from_utf8_lossy(&stderr)
+    );
+    (parse_szs(&text), text)
+}
+
+fn read_in_thread<R: Read + Send + 'static>(mut r: R) -> thread::JoinHandle<Vec<u8>> {
+    thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = r.read_to_end(&mut buf);
+        buf
+    })
+}
+
+fn join_reader(h: Option<thread::JoinHandle<Vec<u8>>>) -> Vec<u8> {
+    h.and_then(|h| h.join().ok()).unwrap_or_default()
+}
+
+/// Verdict only, for callers that do not need the proof.
+#[cfg(test)]
+fn run_prover(problem: &str, cfg: &AtpConfig) -> AtpOutcome {
+    run_prover_full(problem, cfg).0
 }
 
 /// Parse an SZS status line from prover output.
@@ -564,7 +818,8 @@ cnf(c_0_3, plain, (~p(c)), inference(rw, [status(thm)], [g])).
     #[test]
     fn nat_quantifier_is_guarded_non_negative() {
         let f = tptp_of("forall n : nat, n >= 0").unwrap();
-        assert!(f.contains("(X0 >= 0) =>") || f.contains(" >= 0) =>"), "got: {f}");
+        assert!(f.contains("$greatereq(X0, 0) =>"), "got: {f}");
+        assert!(!f.contains(" >= "), "infix >= is not TPTP: {f}");
     }
 
     #[test]
@@ -576,14 +831,124 @@ cnf(c_0_3, plain, (~p(c)), inference(rw, [status(thm)], [g])).
     #[test]
     fn eprover_in_wsl_decides_untyped_fof() {
         // Skip when WSL or the E build is not present on this machine.
-        let cfg = AtpConfig::eprover_wsl();
+        let cfg = AtpConfig::eprover_default();
         let valid = "fof(a, axiom, ![X]: p(X)).\nfof(g, conjecture, p(c)).\n";
         let invalid = "fof(a, axiom, p(c)).\nfof(g, conjecture, q(c)).\n";
         match run_prover(valid, &cfg) {
-            AtpOutcome::Unavailable => return,
+            AtpOutcome::Unavailable => {
+                eprintln!("skipped: no prover binary (set TPT_EPROVER or TPT_VAMPIRE, or install the WSL build)");
+                return;
+            }
             v => assert_eq!(v, AtpOutcome::Proved),
         }
         assert_eq!(run_prover(invalid, &cfg), AtpOutcome::Disproved);
+    }
+
+    fn untyped_of(src: &str) -> Option<String> {
+        let term = elaborate(&parse_expr(src).unwrap()).unwrap();
+        to_tptp_with(&term, Encoding::UntypedFof)
+    }
+
+    #[test]
+    fn untyped_translation_uses_nat_guard_and_uninterpreted_symbols() {
+        let f = untyped_of("forall n : nat, n + 1 > 0").unwrap();
+        assert!(f.contains("! [X0] : (nat(X0) =>"), "got: {f}");
+        assert!(f.contains("gt(add(X0, s(zero)), zero)"), "got: {f}");
+        assert!(!f.contains('$'), "untyped output must not use $ symbols: {f}");
+    }
+
+    #[test]
+    fn untyped_translation_refuses_bool_quantifier_and_subtraction() {
+        assert!(untyped_of("forall b : bool, b or (not b)").is_none());
+        assert!(untyped_of("forall n : nat, forall m : nat, n - m >= 0").is_none());
+    }
+
+    #[test]
+    fn untyped_numerals_are_successor_chains() {
+        assert_eq!(numeral_untyped(0).as_deref(), Some("zero"));
+        assert_eq!(numeral_untyped(2).as_deref(), Some("s(s(zero))"));
+        assert!(numeral_untyped(MAX_UNTYPED_NUMERAL + 1).is_none());
+    }
+
+    #[test]
+    fn typed_problem_is_unchanged_by_encoding_split() {
+        // The default TFF translation keeps the `$int` form the SMT and
+        // vampire paths rely on.
+        assert_eq!(
+            tptp_of("forall n : nat, n >= 0").unwrap(),
+            to_tptp_with(
+                &elaborate(&parse_expr("forall n : nat, n >= 0").unwrap()).unwrap(),
+                Encoding::Typed
+            )
+            .unwrap()
+        );
+    }
+
+    #[test]
+    fn eprover_untyped_proves_nat_fact_from_axioms() {
+        let cfg = AtpConfig::eprover_default();
+        let term = elaborate(&parse_expr("forall n : nat, n + 0 = n").unwrap()).unwrap();
+        match prove_atp(&term, &cfg) {
+            AtpOutcome::Unavailable => {
+                eprintln!("skipped: no prover binary (set TPT_EPROVER or TPT_VAMPIRE, or install the WSL build)");
+                return;
+            }
+            v => assert_eq!(v, AtpOutcome::Proved),
+        }
+    }
+
+    #[test]
+    fn eprover_untyped_never_reports_disproved() {
+        // `n > 5` fails for n = 0 in ℕ. E may find a countermodel of the
+        // axioms, but that is not a counterexample over ℕ, so the verdict must
+        // not be Disproved.
+        let cfg = AtpConfig::eprover_default();
+        let term = elaborate(&parse_expr("forall n : nat, n > 5").unwrap()).unwrap();
+        let v = prove_atp(&term, &cfg);
+        assert_ne!(v, AtpOutcome::Disproved);
+    }
+
+    #[test]
+    fn vampire_untyped_proof_is_certified_by_the_checker() {
+        let cfg = AtpConfig {
+            encoding: Encoding::UntypedFof,
+            ..AtpConfig::vampire_default()
+        };
+        let term = elaborate(&parse_expr("forall n : nat, n + 0 = n").unwrap()).unwrap();
+        let r = prove_atp_checked(&term, &cfg);
+        if r.outcome == AtpOutcome::Unavailable {
+            return;
+        }
+        assert_eq!(r.outcome, AtpOutcome::Proved);
+        assert!(r.is_certified(), "not certified: {:?}", r.proof);
+    }
+
+    #[test]
+    fn vampire_typed_proof_is_not_certified_without_arithmetic_rules() {
+        // Vampire closes this with its `evaluation` step (`$sum(X, 0) -> X`),
+        // which the checker does not model. The verdict stands as an oracle
+        // claim, but it is not certified.
+        let cfg = AtpConfig::vampire_default();
+        let term = elaborate(&parse_expr("forall n : nat, n + 0 = n").unwrap()).unwrap();
+        let r = prove_atp_checked(&term, &cfg);
+        if r.outcome == AtpOutcome::Unavailable {
+            return;
+        }
+        assert_eq!(r.outcome, AtpOutcome::Proved);
+        assert!(!r.is_certified());
+    }
+
+    #[test]
+    fn vampire_does_not_prove_a_false_nat_claim() {
+        // `n > 5` fails at n = 0. Vampire times out, so the verdict is Unknown.
+        let cfg = AtpConfig::vampire_default();
+        let term = elaborate(&parse_expr("forall n : nat, n > 5").unwrap()).unwrap();
+        let r = prove_atp_checked(&term, &cfg);
+        if r.outcome == AtpOutcome::Unavailable {
+            return;
+        }
+        assert_ne!(r.outcome, AtpOutcome::Proved);
+        assert!(!r.is_certified());
     }
 
     #[test]
@@ -592,6 +957,7 @@ cnf(c_0_3, plain, (~p(c)), inference(rw, [status(thm)], [g])).
             binary: "this-binary-should-not-exist-xyz".to_string(),
             timeout_secs: 2,
             extra_args: vec![],
+            encoding: Encoding::Typed,
         };
         let term = elaborate(&parse_expr("forall n : nat, n >= 0").unwrap()).unwrap();
         assert_eq!(prove_atp(&term, &cfg), AtpOutcome::Unavailable);

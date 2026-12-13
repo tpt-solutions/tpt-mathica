@@ -1,0 +1,74 @@
+% Running in auto input_syntax mode. Trying TPTP
+% Refutation found. Thanks to Tanya!
+% SZS status Theorem for t1
+% SZS output start Proof for t1
+fof(f1,axiom,(
+  nat(zero)),
+  file('/root/src/t1.p','nat_ax_0')).
+fof(f2,axiom,(
+  ! [X0] : (nat(X0) => (add(X0,zero) = X0))),
+  file('/root/src/t1.p','nat_ax_1')).
+fof(f3,axiom,(
+  ! [X0, X1] : ((nat(X0) & nat(X1)) => (add(X0,s(X1)) = s(add(X0,X1))))),
+  file('/root/src/t1.p','nat_ax_2')).
+fof(f4,conjecture,(
+  ! [X0] : (nat(X0) => (add(X0,s(zero)) = s(X0)))),
+  file('/root/src/t1.p','tpt_goal')).
+fof(f5,negated_conjecture,(
+  ~ ! [X0] : (nat(X0) => (add(X0,s(zero)) = s(X0)))),
+  inference(conjecture_negation,[status(cth)],[f4])).
+fof(f6,plain,(
+  ! [X0] : ((add(X0,zero) = X0) | ~nat(X0))),
+  inference(ennf_transformation,[],[f2])).
+fof(f7,plain,(
+  ! [X0, X1] : ((add(X0,s(X1)) = s(add(X0,X1))) | (~nat(X0) | ~nat(X1)))),
+  inference(ennf_transformation,[],[f3])).
+fof(f8,plain,(
+  ! [X0, X1] : ((add(X0,s(X1)) = s(add(X0,X1))) | ~nat(X0) | ~nat(X1))),
+  inference(flattening,[],[f7])).
+fof(f9,plain,(
+  ? [X0] : ((add(X0,s(zero)) != s(X0)) & nat(X0))),
+  inference(ennf_transformation,[],[f5])).
+fof(f10,plain,(
+  (add(sK0,s(zero)) != s(sK0)) & nat(sK0)),
+  inference(skolemize,[status(esa),new_symbols(skolem,[sK0]),skolemize(X0,sK0)],[f9])).
+fof(f11,plain,(
+  nat(zero)),
+  inference(cnf_transformation,[],[f1])).
+fof(f12,plain,(
+  (! [X0] : (~nat(X0) | add(X0,zero) = X0))),
+  inference(cnf_transformation,[],[f6])).
+fof(f13,plain,(
+  (! [X0,X1] : (~nat(X1) | ~nat(X0) | add(X0,s(X1)) = s(add(X0,X1))))),
+  inference(cnf_transformation,[],[f8])).
+fof(f14,plain,(
+  nat(sK0)),
+  inference(cnf_transformation,[],[f10])).
+fof(f15,plain,(
+  add(sK0,s(zero)) != s(sK0)),
+  inference(cnf_transformation,[],[f10])).
+fof(f16,plain,(
+  sK0 = add(sK0,zero)),
+  inference(resolution,[],[f12,f14])).
+fof(f19,plain,(
+  (! [X0] : (~nat(X0) | add(X0,s(zero)) = s(add(X0,zero))))),
+  inference(resolution,[],[f13,f11])).
+fof(f22,plain,(
+  add(sK0,s(zero)) = s(add(sK0,zero))),
+  inference(resolution,[],[f19,f14])).
+fof(f25,plain,(
+  add(sK0,s(zero)) = s(sK0)),
+  inference(forward_demodulation,[],[f22,f16])).
+fof(f26,plain,(
+  $false),
+  inference(forward_subsumption_resolution,[],[f25,f15])).
+% SZS output end Proof for t1
+% ------------------------------
+% Version: Vampire 5.1.2 (Release build, commit ace333a on 2026-11-23 18:19:57 +0000)
+% CaDiCaL version: 2.1.3
+% Termination reason: Refutation
+% Time elapsed: 0.014 s
+% Peak memory usage: 9 MB
+% Instructions burned: 1 (million)
+% ------------------------------
+% ------------------------------
