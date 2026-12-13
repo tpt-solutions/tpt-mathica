@@ -105,5 +105,5 @@ subprocess calls via SMT-LIB2 text rather than native bindings.
 - [x] CLI: `dsl`, `stress`, and `bridge` subcommands; extension-based dialect inference
   - NOTE: the planned `--emit exp|lean` flag was dropped. `dsl` prints the closed conjectures instead.
 - [x] `examples/`: `discount.econ`, `knights.logic`, `caesar.crypto`, `discount.lean`, with `discount.py` (intentional bug) and `discount_fixed.py`
-- [ ] Verification: `cargo test --workspace` passes (127 tests). `cargo clippy --workspace --all-targets` not yet run. Existing benchmarks not yet re-run.
+- [x] Verification: all 16 workspace members pass their tests, run one crate at a time (129 passed, 0 failed). `cargo clippy -p <crate> --all-targets` for every member: 0 errors, 45 style warnings left (`very complex type`, `while let` loops, `from_str` naming, `Default` field assignment). Not run as one `--workspace` invocation, because that run locked the machine earlier. Benchmarks re-run: repair 5/5, counterexample 100%/0 spurious.
 - Scope limit: kernel numerals stay unary. Large-value checks use the native evaluator, which is untrusted and flagged as such in reports. Lean parsing stays best-effort with simple `def` support; no real Lean invocation in the bridge.
