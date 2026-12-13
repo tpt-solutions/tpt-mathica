@@ -1,0 +1,8 @@
+-- Pricing rules for a small shop. Each rule sets `discount` when its guard holds.
+var qty, price : nat
+
+rule bulk : qty >= 10 => discount = 10
+rule vip : price > 500 => discount = 25
+
+property discount_bounded : discount <= 25
+property no_overcharge : discount <= price * qty

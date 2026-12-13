@@ -1,0 +1,10 @@
+[package]
+name = "dsl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+parser.workspace = true
+counterexample.workspace = true
+thiserror.workspace = true

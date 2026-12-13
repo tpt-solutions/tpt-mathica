@@ -1,0 +1,10 @@
+-- Toy Caesar cipher over a 26-letter alphabet.
+var m, k : nat
+
+def caesar(x, k) = (x + k) % 26
+def decrypt(x, k) = (x + 26 - k % 26) % 26
+def broken(x, k) = (x + k) % 26
+
+property roundtrip_letters : m < 26 -> decrypt (caesar m k) k = m
+property roundtrip_all : decrypt (caesar m k) k = m
+property bad_inverse : broken (caesar m k) k = m

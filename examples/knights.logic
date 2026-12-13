@@ -1,0 +1,4 @@
+-- Knights tell the truth; knaves lie. A says "A is a knave or B is a knave".
+person A, B
+A says (A is knave) or (B is knave)
+B says A is knave
