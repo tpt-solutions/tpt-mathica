@@ -55,7 +55,8 @@ impl Binder {
         self.names.push(name.to_string());
         let b = body(self);
         self.names.pop();
-        Term::sigma(dom, b)
+        // `Sigma A B` takes its family as a lambda `fun (x : A) => B`.
+        Term::sigma(dom.clone(), Term::lam(dom, b))
     }
 }
 
@@ -66,6 +67,12 @@ fn eq(ty: RcTerm, a: RcTerm, b: RcTerm) -> RcTerm {
 // ---------------------------------------------------------------------------
 // Core types
 // ---------------------------------------------------------------------------
+/// Non-dependent arrow `dom -> cod`. Both arguments are built in the *outer*
+/// context, so the codomain's free variables are lifted under the new binder.
+fn arrow(dom: RcTerm, cod: RcTerm) -> RcTerm {
+    Term::pi(dom, kernel::normalize::shift(&cod, 1, 0))
+}
+
 pub fn nat(n: u64) -> RcTerm {
     Term::nat(n)
 }
@@ -94,7 +101,7 @@ pub fn equal(ty: RcTerm, lhs: RcTerm, rhs: RcTerm) -> RcTerm {
 }
 /// Conjunction of two propositions, as a dependent pair (product type).
 pub fn and(p: RcTerm, q: RcTerm) -> RcTerm {
-    Term::sigma(p.clone(), Term::lam(p, q))
+    Term::sigma(p.clone(), Term::lam(p, kernel::normalize::shift(&q, 1, 0)))
 }
 /// Disjunction at the computational (`Bool`) level, used by the counterexample
 /// engine's `denote`.
@@ -111,30 +118,30 @@ pub fn exists(a_ty: RcTerm, b_ty: RcTerm) -> RcTerm {
 }
 /// Universal quantification `Forall (x : A), B x`.
 pub fn forall(a_ty: RcTerm, b_ty: RcTerm) -> RcTerm {
-    Term::pi(a_ty, b_ty)
+    arrow(a_ty, b_ty)
 }
 
 // ---------------------------------------------------------------------------
 // List functions (defined via the trusted `ListRec` recursor)
 // ---------------------------------------------------------------------------
+// Every variable is looked up by name at its point of use (`b.var(..)`): a
+// captured `RcTerm` from an outer binder would have a stale de Bruijn index
+// inside a deeper binder.
 pub fn append_term() -> RcTerm {
     let mut b = Binder::new();
     b.lam("A", b.typ(), |b| {
         b.lam("xs", Term::list(b.var("A")), |b| {
             b.lam("ys", Term::list(b.var("A")), |b| {
-                let a = b.var("A");
-                let xs = b.var("xs");
-                let ys = b.var("ys");
-                let mot = b.lam("_", Term::list(a.clone()), |_| Term::list(a.clone()));
-                let nil_case = ys.clone();
-                let cons_case = b.lam("hd", a.clone(), |b| {
-                    b.lam("tl", Term::list(a.clone()), |b| {
-                        b.lam("ih", Term::list(a.clone()), |b| {
-                            Term::cons(a.clone(), b.var("hd"), b.var("ih"))
+                let mot = b.lam("_", Term::list(b.var("A")), |b| Term::list(b.var("A")));
+                let nil_case = b.var("ys");
+                let cons_case = b.lam("hd", b.var("A"), |b| {
+                    b.lam("tl", Term::list(b.var("A")), |b| {
+                        b.lam("ih", Term::list(b.var("A")), |b| {
+                            Term::cons(b.var("A"), b.var("hd"), b.var("ih"))
                         })
                     })
                 });
-                Term::list_rec(a, mot, nil_case, cons_case, xs)
+                Term::list_rec(b.var("A"), mot, nil_case, cons_case, b.var("xs"))
             })
         })
     })
@@ -144,16 +151,14 @@ pub fn length_term() -> RcTerm {
     let mut b = Binder::new();
     b.lam("A", b.typ(), |b| {
         b.lam("xs", Term::list(b.var("A")), |b| {
-            let a = b.var("A");
-            let xs = b.var("xs");
-            let mot = b.lam("_", Term::list(a.clone()), |_| Rc::new(Term::Nat));
+            let mot = b.lam("_", Term::list(b.var("A")), |_| Rc::new(Term::Nat));
             let nil_case = Term::nat(0);
-            let cons_case = b.lam("hd", a.clone(), |b| {
-                b.lam("tl", Term::list(a.clone()), |b| {
+            let cons_case = b.lam("hd", b.var("A"), |b| {
+                b.lam("tl", Term::list(b.var("A")), |b| {
                     b.lam("ih", Rc::new(Term::Nat), |b| Term::succ(b.var("ih")))
                 })
             });
-            Term::list_rec(a, mot, nil_case, cons_case, xs)
+            Term::list_rec(b.var("A"), mot, nil_case, cons_case, b.var("xs"))
         })
     })
 }
@@ -162,26 +167,22 @@ pub fn map_term() -> RcTerm {
     let mut b = Binder::new();
     b.lam("A", b.typ(), |b| {
         b.lam("B", b.typ(), |b| {
-            let a = b.var("A");
-            let bb = b.var("B");
-            b.lam("f", Term::pi(a.clone(), bb.clone()), |b| {
-                b.lam("xs", Term::list(a.clone()), |b| {
-                    let xs = b.var("xs");
-                    let f = b.var("f");
-                    let mot = b.lam("_", Term::list(a.clone()), |_| Term::list(bb.clone()));
-                    let nil_case = Term::nil(bb.clone());
-                    let cons_case = b.lam("hd", a.clone(), |b| {
-                        b.lam("tl", Term::list(a.clone()), |b| {
-                            b.lam("ih", Term::list(bb.clone()), |b| {
+            b.lam("f", arrow(b.var("A"), b.var("B")), |b| {
+                b.lam("xs", Term::list(b.var("A")), |b| {
+                    let mot = b.lam("_", Term::list(b.var("A")), |b| Term::list(b.var("B")));
+                    let nil_case = Term::nil(b.var("B"));
+                    let cons_case = b.lam("hd", b.var("A"), |b| {
+                        b.lam("tl", Term::list(b.var("A")), |b| {
+                            b.lam("ih", Term::list(b.var("B")), |b| {
                                 Term::cons(
-                                    bb.clone(),
-                                    Term::app(f.clone(), b.var("hd")),
+                                    b.var("B"),
+                                    Term::app(b.var("f"), b.var("hd")),
                                     b.var("ih"),
                                 )
                             })
                         })
                     });
-                    Term::list_rec(a, mot, nil_case, cons_case, xs)
+                    Term::list_rec(b.var("A"), mot, nil_case, cons_case, b.var("xs"))
                 })
             })
         })
@@ -193,21 +194,18 @@ pub fn rev_term() -> RcTerm {
     let mut b = Binder::new();
     b.lam("A", b.typ(), |b| {
         b.lam("xs", Term::list(b.var("A")), |b| {
-            let a = b.var("A");
-            let xs = b.var("xs");
-            let mot = b.lam("_", Term::list(a.clone()), |_| Term::list(a.clone()));
-            let nil_case = Term::nil(a.clone());
-            let cons_case = b.lam("hd", a.clone(), |b| {
-                b.lam("tl", Term::list(a.clone()), |b| {
-                    b.lam("ih", Term::list(a.clone()), |b| {
-                        let hd = b.var("hd");
-                        let ih = b.var("ih");
-                        let single = Term::cons(a.clone(), hd, Term::nil(a.clone()));
-                        Term::app(Term::app(Term::app(ap.clone(), a.clone()), ih), single)
+            let mot = b.lam("_", Term::list(b.var("A")), |b| Term::list(b.var("A")));
+            let nil_case = Term::nil(b.var("A"));
+            let cons_case = b.lam("hd", b.var("A"), |b| {
+                b.lam("tl", Term::list(b.var("A")), |b| {
+                    b.lam("ih", Term::list(b.var("A")), |b| {
+                        // rev (hd :: tl) = append (rev tl) [hd]
+                        let single = Term::cons(b.var("A"), b.var("hd"), Term::nil(b.var("A")));
+                        Term::apps(ap.clone(), &[b.var("A"), b.var("ih"), single])
                     })
                 })
             });
-            Term::list_rec(a, mot, nil_case, cons_case, xs)
+            Term::list_rec(b.var("A"), mot, nil_case, cons_case, b.var("xs"))
         })
     })
 }
@@ -237,7 +235,7 @@ pub fn add_term() -> RcTerm {
 pub fn monoid_type() -> RcTerm {
     let mut b = Binder::new();
     b.sigma("C", b.typ(), |b| {
-        let mul = Term::pi(b.var("C"), Term::pi(b.var("C"), b.var("C")));
+        let mul = arrow(b.var("C"), arrow(b.var("C"), b.var("C")));
         b.sigma("m", mul, |b| {
             b.sigma("e", b.var("C"), |b| {
                 let left_id = b.pi("x", b.var("C"), |b| {
@@ -264,10 +262,10 @@ pub fn monoid_type() -> RcTerm {
 pub fn group_type() -> RcTerm {
     let mut b = Binder::new();
     b.sigma("C", b.typ(), |b| {
-        let mul = Term::pi(b.var("C"), Term::pi(b.var("C"), b.var("C")));
+        let mul = arrow(b.var("C"), arrow(b.var("C"), b.var("C")));
         b.sigma("m", mul, |b| {
             b.sigma("e", b.var("C"), |b| {
-                let inv = Term::pi(b.var("C"), b.var("C"));
+                let inv = arrow(b.var("C"), b.var("C"));
                 b.sigma("inv", inv, |b| {
                     let left_id = b.pi("x", b.var("C"), |b| {
                         eq(b.var("C"), Term::app(Term::app(b.var("m"), b.var("e")), b.var("x")), b.var("x"))
@@ -297,12 +295,12 @@ pub fn group_type() -> RcTerm {
 pub fn ring_type() -> RcTerm {
     let mut b = Binder::new();
     b.sigma("C", b.typ(), |b| {
-        let add = Term::pi(b.var("C"), Term::pi(b.var("C"), b.var("C")));
+        let add = arrow(b.var("C"), arrow(b.var("C"), b.var("C")));
         b.sigma("add", add, |b| {
             b.sigma("zero", b.var("C"), |b| {
-                let neg = Term::pi(b.var("C"), b.var("C"));
+                let neg = arrow(b.var("C"), b.var("C"));
                 b.sigma("neg", neg, |b| {
-                    let mul = Term::pi(b.var("C"), Term::pi(b.var("C"), b.var("C")));
+                    let mul = arrow(b.var("C"), arrow(b.var("C"), b.var("C")));
                     b.sigma("mul", mul, |b| {
                         b.sigma("one", b.var("C"), |b| {
                             let add_lid = b.pi("x", b.var("C"), |b| {
@@ -358,8 +356,8 @@ mod tests {
     fn list_append_nil() {
         // forall A, forall ys, append A (nil A) ys = ys
         let mut b = Binder::new();
-        let thm = b.lam("A", b.typ(), |b| {
-            b.lam("ys", Term::list(b.var("A")), |b| {
+        let thm = b.pi("A", b.typ(), |b| {
+            b.pi("ys", Term::list(b.var("A")), |b| {
                 let a = b.var("A");
                 let ys = b.var("ys");
                 let lhs = Term::app(
@@ -381,20 +379,17 @@ mod tests {
                 Term::refl(Term::list(a), lhs)
             })
         });
-        assert!(
-            check(&Context::new(), &proof, &thm).is_ok(),
-            "append_nil should be accepted by the kernel"
-        );
+        check(&Context::new(), &proof, &thm).expect("append_nil should be accepted by the kernel");
     }
 
     #[test]
     fn list_append_cons() {
         // forall A, forall hd tl ys, append A (cons A hd tl) ys = cons A hd (append A tl ys)
         let mut b = Binder::new();
-        let thm = b.lam("A", b.typ(), |b| {
-            b.lam("hd", b.var("A"), |b| {
-                b.lam("tl", Term::list(b.var("A")), |b| {
-                    b.lam("ys", Term::list(b.var("A")), |b| {
+        let thm = b.pi("A", b.typ(), |b| {
+            b.pi("hd", b.var("A"), |b| {
+                b.pi("tl", Term::list(b.var("A")), |b| {
+                    b.pi("ys", Term::list(b.var("A")), |b| {
                         let a = b.var("A");
                         let hd = b.var("hd");
                         let tl = b.var("tl");
@@ -440,30 +435,30 @@ mod tests {
                 })
             })
         });
-        assert!(check(&Context::new(), &proof, &thm).is_ok(), "append_cons should check");
+        check(&Context::new(), &proof, &thm).expect("append_cons should check");
     }
 
     #[test]
     fn length_nil() {
         // forall A, length (nil A) = 0
         let mut b = Binder::new();
-        let thm = b.lam("A", b.typ(), |b| {
+        let thm = b.pi("A", b.typ(), |b| {
             let a = b.var("A");
-            eq(Rc::new(Term::Nat), Term::app(length_term(), Term::nil(a.clone())), Term::nat(0))
+            eq(Rc::new(Term::Nat), Term::apps(length_term(), &[a.clone(), Term::nil(a.clone())]), Term::nat(0))
         });
         let mut bp = Binder::new();
         let proof = bp.lam("A", bp.typ(), |bp| {
             let a = bp.var("A");
-            Term::refl(Rc::new(Term::Nat), Term::app(length_term(), Term::nil(a.clone())))
+            Term::refl(Rc::new(Term::Nat), Term::apps(length_term(), &[a.clone(), Term::nil(a.clone())]))
         });
-        assert!(check(&Context::new(), &proof, &thm).is_ok(), "length_nil should check");
+        check(&Context::new(), &proof, &thm).expect("length_nil should check");
     }
 
     #[test]
     fn nat_add_zero() {
         // forall n, add 0 n = n
         let mut b = Binder::new();
-        let thm = b.lam("n", Rc::new(Term::Nat), |b| {
+        let thm = b.pi("n", Rc::new(Term::Nat), |b| {
             let n = b.var("n");
             eq(Rc::new(Term::Nat), Term::app(Term::app(add_term(), Term::nat(0)), n.clone()), n)
         });
@@ -472,15 +467,15 @@ mod tests {
             let n = bp.var("n");
             Term::refl(Rc::new(Term::Nat), Term::app(Term::app(add_term(), Term::nat(0)), n.clone()))
         });
-        assert!(check(&Context::new(), &proof, &thm).is_ok(), "add_zero should check");
+        check(&Context::new(), &proof, &thm).expect("add_zero should check");
     }
 
     #[test]
     fn nat_add_succ() {
         // forall m n, add (S m) n = S (add m n)
         let mut b = Binder::new();
-        let thm = b.lam("m", Rc::new(Term::Nat), |b| {
-            b.lam("n", Rc::new(Term::Nat), |b| {
+        let thm = b.pi("m", Rc::new(Term::Nat), |b| {
+            b.pi("n", Rc::new(Term::Nat), |b| {
                 let m = b.var("m");
                 let n = b.var("n");
                 let lhs = Term::app(Term::app(add_term(), Term::succ(m.clone())), n.clone());
@@ -497,13 +492,13 @@ mod tests {
                 Term::refl(Rc::new(Term::Nat), lhs)
             })
         });
-        assert!(check(&Context::new(), &proof, &thm).is_ok(), "add_succ should check");
+        check(&Context::new(), &proof, &thm).expect("add_succ should check");
     }
 
     #[test]
     fn structures_are_types() {
         for (name, t) in [("Monoid", monoid_type()), ("Group", group_type()), ("Ring", ring_type())] {
-            let ty = infer(&Context::new(), &t).expect("infer should succeed");
+            let ty = infer(&Context::new(), &t).unwrap_or_else(|e| panic!("{name}: {e}"));
             assert!(matches!(ty.as_ref(), Term::Sort(_)), "{name} should be a type");
         }
     }
