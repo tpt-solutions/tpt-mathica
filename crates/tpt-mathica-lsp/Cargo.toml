@@ -20,3 +20,7 @@ serde.workspace = true
 tracing.workspace = true
 tower-lsp = "0.20"
 tokio = { version = "1", features = ["rt-multi-thread", "io-std"] }
+
+[[bin]]
+name = "tpt-mathica-lsp"
+path = "src/main.rs"
