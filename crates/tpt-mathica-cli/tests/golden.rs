@@ -242,12 +242,24 @@ fn bridge_reports_the_intended_mismatch_and_the_fixed_version_agrees() {
     assert_eq!(good.status.code(), Some(0), "{}{}", stdout(&good), stderr(&good));
 }
 
-/// Path to an example binary built alongside the tests (`target/<profile>/examples/`).
+/// Path to an example binary built alongside the tests. Cargo puts examples in
+/// `target/<profile>/examples/`, while this test runs from `target/<profile>/deps/`,
+/// so walk up from the test binary until an `examples/` directory holds the file.
 fn built_example(name: &str) -> String {
     let exe = std::env::current_exe().expect("test binary path");
-    let profile_dir = exe.parent().and_then(|p| p.parent()).expect("target profile dir");
     let file = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
-    profile_dir.join("examples").join(file).to_string_lossy().into_owned()
+    exe.ancestors()
+        .skip(1)
+        .map(|dir| dir.join("examples").join(&file))
+        .find(|candidate| candidate.is_file())
+        .unwrap_or_else(|| {
+            panic!(
+                "example `{file}` not found above {}; run `cargo build -p tpt-mathica-cli --examples` first",
+                exe.display()
+            )
+        })
+        .to_string_lossy()
+        .into_owned()
 }
 
 #[test]
