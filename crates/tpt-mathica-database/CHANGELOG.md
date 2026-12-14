@@ -15,3 +15,7 @@ this crate follows [Semantic Versioning](https://semver.org/).
 - Bundled SQLite through `rusqlite`, with no system dependency.
 - Storage of tags, notation, examples, and formalization metadata.
 - Crate metadata: description, README, keywords, and categories.
+
+### Changed
+
+- The `from_str` helpers are renamed `from_name`, so they no longer shadow the `FromStr` trait.

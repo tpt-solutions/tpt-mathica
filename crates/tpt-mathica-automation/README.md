@@ -4,7 +4,7 @@ Proof automation for TPT Mathica. This crate runs three kinds of external or
 third-party reasoning engines and combines their answers:
 
 - **Equality saturation** with `egg`, for simplification.
-- **Subprocess first-order ATP** (E, via TSTP output), for untyped first-order obligations.
+- **Subprocess first-order ATP** (Vampire by default, E as an alternative, via TSTP output).
 - **Subprocess SMT** (Z3 and cvc5 over SMT-LIB2), for arithmetic obligations.
 
 It also hosts the structural prover (`prove`) used by the conjecture engine.
@@ -20,7 +20,7 @@ keeps the kernel trusted, so:
 
 - A `Proved` answer from an external solver is never accepted on its own.
 - `cross_check` runs several SMT solvers and accepts a proof only when none of them disagrees. A split between `Proved` and `Disproved` is reported as `Conflict`.
-- Imported TSTP proof steps are parsed but not yet checked by the kernel.
+- `proof_check` re-verifies printed TSTP refutations (resolution, factoring, subsumption, demodulation). The kernel does not yet check them.
 
 ## Modules
 
@@ -29,19 +29,19 @@ keeps the kernel trusted, so:
 | `simplify` | `simplify`, equality saturation with `egg` |
 | `atp` | `AtpConfig`, `AtpOutcome`, `to_tptp`, `prove_atp`, TSTP parsing (`parse_tstp`, `proof_steps`, `TstpStep`) |
 | `smt` | `SmtConfig`, `SmtOutcome`, `to_smtlib`, `prove_smt`, `cross_check`, `CrossCheck` |
+| `proof_check` | Re-verifies printed TSTP refutations |
 | crate root | `prove`, `ProveResult`, `prove_external`, `ExternalVerdict` |
 
 ## Backends
 
 | Backend | Configuration | Notes |
 | --- | --- | --- |
+| Vampire 5.1.2 | `AtpConfig::vampire_default()` | Default. Uses `TPT_VAMPIRE` or `PATH` when present, otherwise the WSL build. Typed, so it handles `$int` arithmetic. |
 | E 3.2.5 in WSL | `AtpConfig::eprover_wsl()` | Built from source in WSL Ubuntu-24.04 at `/opt/eprover/install/bin/eprover`. First-order only: it cannot read `$int` or `$o`. |
 | Z3 | `SmtConfig` (subprocess) | Tested against Z3 5.3.1. Nat quantifiers are guarded by `>= 0`, and nat subtraction is truncated to match the kernel. |
 | cvc5 | `SmtConfig::cvc5()` | Tested against cvc5 1.5.0. Needs `--produce-models`. |
 
 The Debian E 3.0.03 package asserts on trivial problems and is not used.
-Vampire, a typed first-order prover that would handle arithmetic obligations, is
-not yet wired in.
 
 ## Example
 

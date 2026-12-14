@@ -66,8 +66,10 @@ let spec = &defs[0];
 ```
 
 From the command line, see `tpt-mathica bridge` in [the CLI crate](../tpt-mathica-cli/README.md).
-The `examples/discount.lean` spec comes with two Python implementations,
-`discount.py` and `discount_fixed.py`, which make a useful comparison.
+The `examples/discount.lean` spec comes with a Rust pair, `discount_buggy` and
+`discount_fixed`, and a Python pair, `discount.py` and `discount_fixed.py`. The Rust
+pair is built with `cargo build -p tpt-mathica-cli --examples` and needs no
+interpreter.
 
 ## Testing
 

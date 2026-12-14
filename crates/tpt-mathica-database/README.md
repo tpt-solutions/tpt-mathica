@@ -62,8 +62,8 @@ for object in db.list_objects()? {
 }
 ```
 
-The `cli` and `lsp` crates list this crate as a dependency, but they do not yet
-call it, so nothing is persisted by their commands today.
+The CLI uses it for `check --db`, `mutate --db`, and `bank list`. The language
+server does not use it yet.
 
 ## Testing
 

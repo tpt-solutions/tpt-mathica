@@ -21,6 +21,17 @@ this crate follows [Semantic Versioning](https://semver.org/).
 - `prove_external` and `ExternalVerdict`, combining the ATP and SMT paths.
 - Crate metadata: description, README, keywords, and categories.
 
+- `TPT_EPROVER` and `TPT_VAMPIRE` set the prover binary path. Otherwise the prover is found on `PATH`, then in the WSL build.
+- `proof_check` re-verifies printed TSTP refutations (resolution, factoring, subsumption, demodulation).
+
+### Changed
+
+- Prover tests print a skip message and pass when no prover is installed.
+
+### Fixed
+
+- Clippy warnings removed, so `cargo clippy --workspace --all-targets -- -D warnings` passes.
+
 ### Notes
 
 - TSTP steps are not yet checked by `tpt-mathica-kernel`.
