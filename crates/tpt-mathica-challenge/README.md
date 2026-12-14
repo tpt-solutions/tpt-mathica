@@ -24,7 +24,13 @@ Every run ends in one of these verdicts (`Verdict`):
 
 Because the search is bounded, a `PROVED` verdict is evidence over the searched
 domain. It is not a kernel-checked proof. Use the kernel and the tactic layer for
-that.
+that. The CLI prints `PROVED (bounded to N)` and a `PROVENANCE` line taken from the
+shared `Provenance` type.
+
+A missing-assumption repair must leave at least one case that satisfies every
+assumption. Without that rule, a vacuous candidate such as `n > 8` at bound 8
+would "repair" a false claim. Lines starting with `--` or `//` are comments in
+challenge files.
 
 ## Challenge files
 

@@ -15,3 +15,4 @@ this crate follows [Semantic Versioning](https://semver.org/).
 - Counterexample discovery benchmark over a battery of false conjectures, reporting latency and rate against the 5-second target.
 - Large-stack worker thread for deep numerals.
 - Crate metadata: description, README, keywords, and categories.
+- Cached recheck section, which measures re-checks through the elaborator's result cache.

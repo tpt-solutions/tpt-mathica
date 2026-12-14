@@ -42,6 +42,7 @@ implements.
 - `DslError` reports a line and message for a malformed spec.
 - `target_of(effect)` finds the assigned target in a rule's effect.
 - `Econ`, `Crypto`, and `Logic` are the three dialect types.
+- `report::stress_text` renders a stress report: the rules, `[HOLDS]`, `[FAILS]` and `[UNKNOWN]` lines, `why:` explanations, edge cases, and puzzle solutions. It returns the text and a failed flag, which is set when a property fails or two rules conflict. The CLI and the browser playground both use it.
 
 ## Example
 

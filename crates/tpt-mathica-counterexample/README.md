@@ -35,10 +35,14 @@ It depends on `tpt-mathica-kernel`, `tpt-mathica-parser`, and
 
 1. **Bounded exhaustive search** enumerates values over `Nat` up to a bound, over `Bool`, and over small finite types. It returns `Counterexample`, `Exhausted`, or `Unsupported`.
 2. **Property-based search** draws random cases, with a configurable count and seed.
-3. **Stress testing** uses boundary-biased inputs, searches several variables together, and shrinks any failure to a minimal input.
+3. **Stress testing** uses boundary-biased inputs, searches several variables together, and shrinks any failure to a minimal input. Each failing property is explained: the guard value of each rule, which rule applies, and the value each rule sets.
 
 Arithmetic is evaluated at a bit width set by the caller (`--width` on the CLI).
 Inputs where an expression overflows that width are not counted as counterexamples.
+
+The crate also builds for `wasm32-unknown-unknown`. There `getrandom` uses its
+`wasm_js` backend, and the browser playground uses the stress engine through
+`tpt-mathica-dsl`.
 
 ## Example
 

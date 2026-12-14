@@ -10,7 +10,7 @@ wall-clock numbers without pulling in a benchmarking framework.
 
 ## What it measures
 
-1. **Kernel checking speed**, including a re-check latency as a proxy for incremental checking.
+1. **Kernel checking speed**, and a cached recheck section that measures re-checks through the elaborator's result cache.
 2. **Kernel normalization speed** on arithmetic terms.
 3. **Counterexample discovery latency and rate** on a battery of false conjectures. The spec target is under 5 seconds for 80% of small cases.
 

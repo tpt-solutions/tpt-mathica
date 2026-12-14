@@ -30,8 +30,15 @@ definition changes.
 how editors launch it. The server identifies itself as `tpt-mathica` and reports
 the crate version.
 
-Start it from your own launcher by calling `run_stdio`, then point your editor's
-language client at that process.
+The `tpt-mathica-lsp` binary calls `run_stdio` on a large-stack thread, since the
+kernel recurses deeply on unary numerals. Install it with
+`cargo install --path crates/tpt-mathica-lsp`, then point your editor's language
+client at it. The VS Code extension in `editors/vscode` does this for you.
+
+The server keeps one `Checker` between requests, so re-checks reuse cached theorem
+results (see the elaborator README).
+
+To run it from your own launcher, call `run_stdio` directly.
 
 ## Example
 

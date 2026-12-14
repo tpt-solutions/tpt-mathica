@@ -34,9 +34,14 @@ The crate depends on `tpt-mathica-kernel`, `tpt-mathica-parser`,
 | Hypothesis add | Adds an assumption to the conjecture |
 | Hypothesis remove | Drops an assumption from the conjecture |
 
+`run` keeps only mutants that are propositions: relations, connectives,
+quantifiers, and Boolean constants. A bare arithmetic term such as `(n * 1)` states
+no claim, so it is dropped rather than classified.
+
 ## Types
 
-- `Verdict` is the classification of a single candidate.
+- `Verdict` is the classification of a single candidate. `NoCounterexample` marks a
+  mutant that survived only the bounded search. It is reported as not proved.
 - `Candidate` is a conjecture under evaluation.
 - `Report` collects the verdicts. The CLI lists the provable mutants and the refuted ones, then prints a summary with counts of proved, disproved, and unknown cases.
 

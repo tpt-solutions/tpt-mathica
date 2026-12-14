@@ -16,3 +16,12 @@ this crate follows [Semantic Versioning](https://semver.org/).
 - Stress-test engine: boundary-biased inputs, multi-variable search, shrinking, and rule analysis.
 - Integration tests, including `tests/div_mod.rs`.
 - Crate metadata: description, README, keywords, and categories.
+- `stress` explanations for each failing property: each rule's guard value, which rule applies, the value each rule sets, and both sides of a comparison.
+
+### Changed
+
+- Builds for `wasm32-unknown-unknown`. `getrandom` uses its `wasm_js` backend on that target only, and `proptest` is built without its default fork and timeout features.
+
+### Fixed
+
+- Clippy warnings removed in the proptest config and the peel result type.

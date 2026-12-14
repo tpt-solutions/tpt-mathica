@@ -17,3 +17,13 @@ this crate follows [Semantic Versioning](https://semver.org/).
 - Axiom-dependency reporting.
 - Types `Domain`, `VarDecl`, `Challenge`, `Model`, `Verdict`, and `Report`.
 - Crate metadata: description, README, keywords, and categories.
+- `PROVENANCE` line for `PROVED` results, taken from the shared `Provenance` type.
+- Lines starting with `--` or `//` are comments in challenge files.
+
+### Changed
+
+- A `PROVED` verdict from bounded enumeration is printed as `PROVED (bounded to N)`, since it is not a general proof.
+
+### Fixed
+
+- A missing-assumption repair must leave at least one case satisfying all assumptions. Before, a vacuous candidate such as `n > 8` at bound 8 "repaired" a false claim.

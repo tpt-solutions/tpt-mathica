@@ -15,3 +15,9 @@ this crate follows [Semantic Versioning](https://semver.org/).
 - `Verdict`, `Candidate`, and `Report` types for presenting results.
 - Wiring of mutations through the automation prover and the counterexample search.
 - Crate metadata: description, README, keywords, and categories.
+- `NoCounterexample` verdict for mutants that survive only the bounded search. It is reported as not proved.
+- When no numeric-hypothesis repair is found, up to five surviving rewritten variants are listed. Bounded ones are labelled as not proofs.
+
+### Changed
+
+- Only propositions are kept: relations, connectives, quantifiers, and Boolean constants. Bare arithmetic terms such as `(n * 1)` are no longer classified or recorded.
