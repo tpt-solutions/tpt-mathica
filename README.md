@@ -130,6 +130,7 @@ More examples, with expected results, are in [examples/README.md](examples/READM
 | Command | Purpose |
 | --- | --- |
 | `check <file> [--db PATH]` | Check declarations and their proofs. `--db` records them in SQLite. |
+| `watch <file>` | Re-check a file on each save, printing only the verdicts that changed. |
 | `conjecture <expr> [--random [N]]` | Search for a counterexample to a conjecture. |
 | `mutate <expr> [--bound N] [--db PATH]` | Generate rewritten variants and classify each one. `--db` records each candidate and its verdict in the conjecture bank. |
 | `bank list --db PATH` | List the conjectures recorded by `mutate --db`, with their proof, counterexample and failed-attempt counts. |
@@ -138,6 +139,7 @@ More examples, with expected results, are in [examples/README.md](examples/READM
 | `stress <file> [--domain D] [--bound N] [--cases N] [--width W]` | Stress-test properties and rules. |
 | `bridge <spec.lean> --fn NAME --exec "CMD" [--cases N] [--width W] [--timeout MS]` | Differentially test a Lean `def` against a command. |
 | `lean import <lemmas.json> [--library PATH]` | Import Lean lemma statements. No Lean proof is accepted. |
+| `lean export [--library PATH] [--out FILE]` | Write the library back in the `lean import` format. |
 | `new <econ\|logic\|crypto\|theorem> [--out PATH] [--force]` | Write a commented starter file. |
 
 Run `tpt-mathica --help` for every option.
@@ -147,7 +149,7 @@ Run `tpt-mathica --help` for every option.
 | Code | Meaning |
 | --- | --- |
 | 0 | Success: everything checked, or no counterexample was found. |
-| 1 | A check failed: a declaration, a property, or a spec mismatch. |
+| 1 | A check failed: a declaration, a property, a spec mismatch, or two rules that conflict. |
 | 2 | Usage error: bad arguments or an unknown command. |
 | 3 | The check could not run: the implementation or spec could not be executed. |
 
@@ -193,7 +195,9 @@ main ones:
   search and classification.
 - `tpt-mathica-automation`: external provers and SMT, with certificate checking.
 - `tpt-mathica-dsl` and `tpt-mathica-bridge`: dialects and differential testing.
+- `tpt-mathica-database`: SQLite storage, used by `check --db` and the conjecture bank.
 - `tpt-mathica-lsp`: the language server.
+- `tpt-mathica-playground`: a wasm build of the stress checker, for `playground/index.html`.
 - `tpt-mathica-cli`: the `tpt-mathica` command.
 
 `spec.txt` describes the design. `TODO.md` tracks what is done and what is
@@ -202,6 +206,7 @@ planned.
 ## Development
 
 ```sh
+cargo build -p tpt-mathica-cli --examples  # the bridge test runs these binaries
 cargo test -p tpt-mathica-cli            # CLI golden tests on the examples
 cargo test -p tpt-mathica-kernel         # one crate at a time
 ```

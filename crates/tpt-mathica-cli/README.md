@@ -59,6 +59,10 @@ tpt-mathica lean import <lemmas.json> [--library PATH]
     Check Lean lemma statements for well-formedness and store them in a
     library. No Lean proof is accepted.
 
+tpt-mathica lean export [--library PATH] [--out FILE]
+    Write the library back out in the lean import format. Only the Lean
+    statements are exported. Kernel status is local.
+
 tpt-mathica new <econ|logic|crypto|theorem> [--out PATH] [--force]
     Write a commented starter file.
 ```
@@ -75,6 +79,9 @@ tpt-mathica stress examples/discount.econ --domain econ --cases 300
 tpt-mathica bridge examples/discount.lean --fn net --exec "python examples/discount_fixed.py" --cases 500
 tpt-mathica lean import examples/lean_mathlib_sample.json --library lib.json
 tpt-mathica new theorem --out starter.tpt
+tpt-mathica mutate "forall n : nat, n + 0 = n" --bound 16 --db bank.db
+tpt-mathica bank list --db bank.db
+tpt-mathica lean export --library lib.json --out lemmas.json
 ```
 
 [examples/README.md](../../examples/README.md) lists every example with its
@@ -84,8 +91,8 @@ formats.
 ## Exit codes
 
 - `0`: the command completed successfully.
-- `1`: a check failed: a declaration, a property, or a spec mismatch. A file
-  that does not parse also exits 1.
+- `1`: a check failed: a declaration, a property, a spec mismatch, or two rules
+  that conflict. A file that does not parse also exits 1.
 - `2`: usage error, such as an unknown subcommand or bad arguments.
 - `3`: `bridge` could not run the implementation or the spec. This is a setup
   problem, not a disagreement.
@@ -96,9 +103,11 @@ formats.
 | --- | --- |
 | `src/main.rs` | Argument dispatch, `conjecture`, `mutate`, `check`, `challenge`, and the help text |
 | `src/dsl_cmd.rs` | `dsl`, `stress`, and `bridge` |
-| `src/lean_cmd.rs` | `lean import` |
+| `src/lean_cmd.rs` | `lean import` and `lean export` |
 | `src/new_cmd.rs` | `new` and the starter templates |
 | `src/watch_cmd.rs` | `watch` |
+| `src/bank_cmd.rs` | `bank list`, over the conjecture bank that `mutate --db` writes |
+| `examples/discount_buggy.rs`, `examples/discount_fixed.rs` | Rust implementations of the discount spec, for `bridge` without Python. Built by `cargo build -p tpt-mathica-cli --examples` |
 | `tests/golden.rs` | Golden tests for the documented examples |
 
 Engine work runs on large-stack worker threads. The default main-thread stack on
