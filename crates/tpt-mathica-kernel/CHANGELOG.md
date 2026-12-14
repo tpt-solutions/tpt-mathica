@@ -20,3 +20,9 @@ this crate follows [Semantic Versioning](https://semver.org/).
 - `KernelError` for structured failure reporting.
 - Integration tests in `tests/kernel_tests.rs`.
 - Crate metadata: description, README, keywords, and categories.
+- `Provenance`, the evidence behind a verdict: kernel-checked, structural proof, certified or uncertified external proof, bounded search, sampled inputs, or native evaluation. `is_proof` says which ones establish a statement.
+
+### Changed
+
+- Numeral equality, hashing, drop, and typing walk unary `Succ` chains in a loop. A 200,000-layer numeral no longer overflows a 16 MB stack. Ill-typed chains still report `InvalidSucc`.
+- `Succ` spines are unwound with `while let`.

@@ -15,3 +15,9 @@ this crate follows [Semantic Versioning](https://semver.org/).
 - `try_surface`, the non-failing variant of the translator.
 - Sample export `examples/lean_mathlib_sample.json`.
 - Crate metadata: description, README, keywords, and categories.
+
+### Changed
+
+- The ASCII `forall` is accepted alongside `∀` in Lean statements.
+- Lean JSON exports with a UTF-8 byte-order mark load correctly.
+- Arrows are parenthesised in translated statements.

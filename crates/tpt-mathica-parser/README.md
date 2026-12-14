@@ -46,7 +46,9 @@ let decls = parse_decls(
 ```
 
 Parse errors are returned as `Err(String)` with a message that names the
-unexpected token.
+unexpected token. Errors from `parse_decls` also give the line and column of that
+token, in the form `line L, column C: message`. Lexer errors give the same
+position.
 
 ## Surface syntax
 

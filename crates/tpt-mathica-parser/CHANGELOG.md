@@ -15,3 +15,9 @@ this crate follows [Semantic Versioning](https://semver.org/).
 - Declarations for `conjecture`, `theorem`, and `definition`.
 - Binders, function types, and the propositional connectives.
 - Crate metadata: description, README, keywords, and categories.
+- Line and column in parse errors, for declarations and for lexer errors. Tokens record their start offset.
+
+### Changed
+
+- `Display` for expressions parenthesises implications, so `A -> X and X -> A` no longer reads ambiguously inside conjunctions.
+- `fun x => body` is rejected with a message that binders are written `fun x : T, body`.

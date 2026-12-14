@@ -34,6 +34,7 @@ isolation.
 | Equality | `equality` | Equality type support |
 | Primitives | `prim` | Primitive constants (`Prim`) and `prim_type`, which gives the type of each primitive |
 | Errors | `error` | `KernelError` |
+| Provenance | `provenance` | `Provenance`, the evidence behind a verdict. `is_proof` says which kinds establish a statement |
 
 Universes are cumulative and predicative: `Type l` is a subtype of `Type m` when
 `l <= m`, and the rule is applied to argument checks.
@@ -77,8 +78,8 @@ rejection of ill-typed terms.
   in `.cargo/config.toml` (`RUST_MIN_STACK`). A numeric literal node is still
   open (TODO.md, Phase 2).
 - The kernel does not yet check TSTP proof steps returned by external provers.
-  Those steps are imported by `tpt-mathica-automation` and remain unverified until
-  this is implemented.
+  `tpt-mathica-automation` re-verifies printed refutations itself (`proof_check`),
+  but that is not kernel certification.
 
 ## Testing
 

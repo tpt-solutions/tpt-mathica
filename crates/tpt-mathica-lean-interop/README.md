@@ -60,7 +60,9 @@ let maybe = try_surface(stmt);
 ## Sample data
 
 `examples/lean_mathlib_sample.json` is a sample export in the `tpt-mathica-lean/1`
-format.
+format. The CLI reads it with `tpt-mathica lean import`, and writes the library
+back out in the same format with `tpt-mathica lean export`. Only the Lean
+statements are exported. Kernel status stays local.
 
 ## Testing
 

@@ -32,6 +32,16 @@ The crate depends on `tpt-mathica-kernel` and `tpt-mathica-parser`.
 | `check_program(src)` | Parse, elaborate, and kernel-check a whole source file. Returns each declaration with its `Result` |
 | `check_theorem_body(...)` | Check a theorem's proof term against its statement |
 | `to_prop(t)` | Convert a boolean-valued term into a proposition |
+| `Checker` | Checks a program incrementally, reusing cached results from earlier runs |
+
+## Caching
+
+`Checker` keeps each theorem's and conjecture's result, keyed by its text and by
+the earlier definitions whose names it mentions. An edit rechecks only the
+declarations it can affect. The cache clears above 4096 entries. `watch` and the
+language server keep one `Checker` between runs to use it.
+
+`tests/incremental.rs` checks cached answers against a fresh `check_program`.
 
 ## Example
 

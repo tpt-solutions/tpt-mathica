@@ -16,3 +16,9 @@ this crate follows [Semantic Versioning](https://semver.org/).
 - Delta unfolding: definition bodies are inlined, so changing a definition affects dependent proofs.
 - `to_prop` for turning boolean terms into propositions.
 - Crate metadata: description, README, keywords, and categories.
+- Result cache for theorems and conjectures, keyed by their text and by the earlier definitions whose names they mention. An edit rechecks only the declarations it can affect. The cache clears above 4096 entries.
+- `tests/incremental.rs`, which checks cached answers against a fresh `check_program`.
+
+### Changed
+
+- `check_program` returns a named `CheckResults` type.
