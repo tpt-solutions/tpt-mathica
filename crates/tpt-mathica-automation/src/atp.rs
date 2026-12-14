@@ -828,19 +828,29 @@ cnf(c_0_3, plain, (~p(c)), inference(rw, [status(thm)], [g])).
         assert!(tptp_of("forall n : nat, forall m : nat, n - m >= 0").is_none());
     }
 
+    /// True when the configured prover actually decides a trivial FOF problem
+    /// here. `wsl` can spawn on a machine that has no Ubuntu-24.04 prover build
+    /// (CI runners); there the run ends in `Unknown`, not `Unavailable`, so
+    /// checking only for `Unavailable` would turn the skip into a failure.
+    fn prover_available(cfg: &AtpConfig) -> bool {
+        let trivial = "fof(a, axiom, p).\nfof(g, conjecture, p).\n";
+        let ok = run_prover(trivial, cfg) == AtpOutcome::Proved;
+        if !ok {
+            eprintln!("skipped: prover `{}` did not decide a trivial problem (set TPT_EPROVER or TPT_VAMPIRE, or install the WSL build)", cfg.binary);
+        }
+        ok
+    }
+
     #[test]
     fn eprover_in_wsl_decides_untyped_fof() {
         // Skip when WSL or the E build is not present on this machine.
         let cfg = AtpConfig::eprover_default();
+        if !prover_available(&cfg) {
+            return;
+        }
         let valid = "fof(a, axiom, ![X]: p(X)).\nfof(g, conjecture, p(c)).\n";
         let invalid = "fof(a, axiom, p(c)).\nfof(g, conjecture, q(c)).\n";
-        match run_prover(valid, &cfg) {
-            AtpOutcome::Unavailable => {
-                eprintln!("skipped: no prover binary (set TPT_EPROVER or TPT_VAMPIRE, or install the WSL build)");
-                return;
-            }
-            v => assert_eq!(v, AtpOutcome::Proved),
-        }
+        assert_eq!(run_prover(valid, &cfg), AtpOutcome::Proved);
         assert_eq!(run_prover(invalid, &cfg), AtpOutcome::Disproved);
     }
 
@@ -887,13 +897,11 @@ cnf(c_0_3, plain, (~p(c)), inference(rw, [status(thm)], [g])).
     #[test]
     fn eprover_untyped_proves_nat_fact_from_axioms() {
         let cfg = AtpConfig::eprover_default();
-        let term = elaborate(&parse_expr("forall n : nat, n + 0 = n").unwrap()).unwrap();
-        match prove_atp(&term, &cfg) {
-            AtpOutcome::Unavailable => {
-                eprintln!("skipped: no prover binary (set TPT_EPROVER or TPT_VAMPIRE, or install the WSL build)");
-            }
-            v => assert_eq!(v, AtpOutcome::Proved),
+        if !prover_available(&cfg) {
+            return;
         }
+        let term = elaborate(&parse_expr("forall n : nat, n + 0 = n").unwrap()).unwrap();
+        assert_eq!(prove_atp(&term, &cfg), AtpOutcome::Proved);
     }
 
     #[test]
@@ -913,11 +921,11 @@ cnf(c_0_3, plain, (~p(c)), inference(rw, [status(thm)], [g])).
             encoding: Encoding::UntypedFof,
             ..AtpConfig::vampire_default()
         };
-        let term = elaborate(&parse_expr("forall n : nat, n + 0 = n").unwrap()).unwrap();
-        let r = prove_atp_checked(&term, &cfg);
-        if r.outcome == AtpOutcome::Unavailable {
+        if !prover_available(&cfg) {
             return;
         }
+        let term = elaborate(&parse_expr("forall n : nat, n + 0 = n").unwrap()).unwrap();
+        let r = prove_atp_checked(&term, &cfg);
         assert_eq!(r.outcome, AtpOutcome::Proved);
         assert!(r.is_certified(), "not certified: {:?}", r.proof);
     }
@@ -928,11 +936,11 @@ cnf(c_0_3, plain, (~p(c)), inference(rw, [status(thm)], [g])).
         // which the checker does not model. The verdict stands as an oracle
         // claim, but it is not certified.
         let cfg = AtpConfig::vampire_default();
-        let term = elaborate(&parse_expr("forall n : nat, n + 0 = n").unwrap()).unwrap();
-        let r = prove_atp_checked(&term, &cfg);
-        if r.outcome == AtpOutcome::Unavailable {
+        if !prover_available(&cfg) {
             return;
         }
+        let term = elaborate(&parse_expr("forall n : nat, n + 0 = n").unwrap()).unwrap();
+        let r = prove_atp_checked(&term, &cfg);
         assert_eq!(r.outcome, AtpOutcome::Proved);
         assert!(!r.is_certified());
     }

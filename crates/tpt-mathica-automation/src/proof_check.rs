@@ -796,11 +796,14 @@ mod tests {
     #[test]
     fn tampered_proof_is_not_accepted() {
         // Change the conclusion of the first resolvent so it no longer follows.
-        let tampered = T1_PROOF.replace(
+        // Normalise line endings first: a Windows checkout with autocrlf turns
+        // the fixture's "\n" into "\r\n", which would hide the tamper target.
+        let fixture = T1_PROOF.replace("\r\n", "\n");
+        let tampered = fixture.replace(
             "sK0 = add(sK0,zero)),\n  inference(resolution",
             "sK0 = add(sK0,s(zero))),\n  inference(resolution",
         );
-        assert_ne!(tampered, T1_PROOF, "tamper target not found in fixture");
+        assert_ne!(tampered, fixture, "tamper target not found in fixture");
         let c = check_refutation(&proof_steps(&tampered));
         assert!(!c.refuted);
         assert!(!c.unverified.is_empty());
